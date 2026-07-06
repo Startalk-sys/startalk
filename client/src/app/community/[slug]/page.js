@@ -1,0 +1,978 @@
+'use client';
+import { useEffect, useState, useRef, useCallback } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import Navbar from '@/components/Navbar';
+import InlineCall, { IncomingCallToast } from '@/components/InlineCall';
+import { useAuth } from '@/context/AuthContext';
+import { useSocket } from '@/context/SocketContext';
+import api from '@/lib/api';
+import toast from 'react-hot-toast';
+import {
+  MessageCircle, Rss, Users, Plus, Send, Heart, ChevronDown, ChevronUp,
+  MoreVertical, Trash2, Edit2, X, Check, Phone, Video as VideoIcon,
+  ArrowLeft, Lock, Star, Sparkles, Rocket, TrendingUp, Search,
+} from 'lucide-react';
+
+// ── constants ────────────────────────────────────────────────────
+const META = {
+  investor: { label:'Investor Community', icon: TrendingUp, color:'#6366f1', bg:'#eef2ff' },
+  startup:  { label:'Startup Community',  icon: Rocket,     color:'#E8400C', bg:'#fff5f0' },
+  newbie:   { label:'Newbie Community',   icon: Sparkles,   color:'#059669', bg:'#ecfdf5' },
+};
+const TAGS = ['General','Deal Flow','Fundraising','Hiring','Feedback','Market Trend','Looking For'];
+
+// ── helpers ──────────────────────────────────────────────────────
+function timeAgo(d) {
+  const s = (Date.now()-new Date(d))/1000;
+  if (s<60)    return 'just now';
+  if (s<3600)  return `${Math.floor(s/60)}m`;
+  if (s<86400) return `${Math.floor(s/3600)}h`;
+  return new Date(d).toLocaleDateString();
+}
+
+function HomeBadge({ community }) {
+  if (!community) return null;
+  const labels = { investor:'Investor', startup:'Startup', newbie:'Newbie' };
+  const colors = { investor:'#6366f1', startup:'#E8400C', newbie:'#059669' };
+  return (
+    <span className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold ml-1"
+      style={{ backgroundColor: colors[community]+'22', color: colors[community] }}>
+      From {labels[community]} Community
+    </span>
+  );
+}
+
+// ── New Post Modal ────────────────────────────────────────────────
+function NewPostModal({ slug, memberships, onClose, onCreated }) {
+  const [form, setForm] = useState({
+    title:'', body:'', tag:'General', post_type:'post',
+    looking_for_role:'', looking_for_desc:'',
+    cross_post_to: [],
+  });
+  const [loading, setLoading] = useState(false);
+
+  const toggleCross = (c) => setForm(f => ({
+    ...f, cross_post_to: f.cross_post_to.includes(c)
+      ? f.cross_post_to.filter(x=>x!==c)
+      : [...f.cross_post_to, c],
+  }));
+
+  const submit = async () => {
+    if (!form.body.trim()) { toast.error('Body required'); return; }
+    if (form.post_type==='looking_for' && !form.looking_for_desc.trim()) {
+      toast.error('Describe what you are looking for'); return;
+    }
+    setLoading(true);
+    try {
+      const { data } = await api.post(`/community/${slug}/posts`, form);
+      onCreated(data);
+      toast.success('Posted!');
+      onClose();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to post');
+    } finally { setLoading(false); }
+  };
+
+  const otherCommunities = ['investor','startup','newbie'].filter(c => c !== slug && memberships.includes(c));
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ backgroundColor:'rgba(0,0,0,0.6)' }}
+      onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div className="w-full max-w-lg rounded-2xl p-6 shadow-modal max-h-[90vh] overflow-y-auto"
+        style={{ backgroundColor:'var(--card)' }}>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-bold" style={{ fontFamily:"'Space Grotesk',sans-serif", color:'var(--text-primary)' }}>New Post</h2>
+          <button onClick={onClose} className="btn-ghost p-1.5 rounded-full"><X className="w-4 h-4"/></button>
+        </div>
+
+        {/* Post type */}
+        <div className="flex gap-2 mb-4">
+          {[{v:'post',l:'Regular Post'},{v:'looking_for',l:'Looking For…'}].map(({v,l})=>(
+            <button key={v} onClick={()=>setForm(f=>({...f,post_type:v}))}
+              className="px-3 py-1.5 rounded-full text-xs font-semibold transition-all"
+              style={{
+                backgroundColor: form.post_type===v ? 'var(--primary)' : 'var(--surface)',
+                color: form.post_type===v ? '#fff' : 'var(--text-secondary)',
+              }}>{l}</button>
+          ))}
+        </div>
+
+        <div className="space-y-3">
+          <input className="input w-full" placeholder="Title (optional)" maxLength={200}
+            value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} />
+
+          {/* Tag */}
+          <div className="flex gap-1.5 flex-wrap">
+            {TAGS.map(t=>(
+              <button key={t} onClick={()=>setForm(f=>({...f,tag:t}))}
+                className="px-2.5 py-1 rounded-full text-xs font-semibold transition-all"
+                style={{
+                  backgroundColor: form.tag===t ? 'var(--primary)' : 'var(--surface)',
+                  color: form.tag===t ? '#fff' : 'var(--text-muted)',
+                }}>{t}</button>
+            ))}
+          </div>
+
+          <textarea className="input w-full resize-none" rows={4} maxLength={2000}
+            placeholder={form.post_type==='looking_for' ? 'Describe your opportunity or project…' : 'Share your thoughts…'}
+            value={form.body} onChange={e=>setForm(f=>({...f,body:e.target.value}))} />
+
+          {form.post_type==='looking_for' && (
+            <>
+              <select className="input w-full" value={form.looking_for_role}
+                onChange={e=>setForm(f=>({...f,looking_for_role:e.target.value}))}>
+                <option value="">Who are you looking for? (optional)</option>
+                <option value="investor">Investor</option>
+                <option value="startup">Co-founder / Startup</option>
+                <option value="newbie">Talent / Newbie</option>
+                <option value="any">Anyone</option>
+              </select>
+              <textarea className="input w-full resize-none" rows={2}
+                placeholder="What skills / qualities do you need? *"
+                value={form.looking_for_desc} onChange={e=>setForm(f=>({...f,looking_for_desc:e.target.value}))} />
+            </>
+          )}
+
+          {/* Cross-post */}
+          {otherCommunities.length > 0 && (
+            <div>
+              <p className="text-xs font-semibold mb-1.5" style={{ color:'var(--text-muted)' }}>
+                Also post in:
+              </p>
+              <div className="flex gap-2">
+                {otherCommunities.map(c => (
+                  <button key={c} onClick={()=>toggleCross(c)}
+                    className="px-3 py-1.5 rounded-full text-xs font-semibold transition-all capitalize"
+                    style={{
+                      backgroundColor: form.cross_post_to.includes(c) ? 'var(--primary)' : 'var(--surface)',
+                      color: form.cross_post_to.includes(c) ? '#fff' : 'var(--text-muted)',
+                    }}>{c}</button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="flex gap-3 mt-5">
+          <button onClick={onClose} className="btn-secondary flex-1 py-2.5 rounded-lg">Cancel</button>
+          <button onClick={submit} disabled={loading}
+            className="btn-primary flex-1 py-2.5 rounded-lg flex items-center justify-center gap-2">
+            {loading ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"/> : <Send className="w-4 h-4"/>}
+            Post
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Post Card ─────────────────────────────────────────────────────
+function PostCard({ post, slug, onLike, onDelete }) {
+  const [showComments, setShowComments] = useState(false);
+  const [comments, setComments] = useState([]);
+  const [commentText, setCommentText] = useState('');
+  const [loadingC, setLoadingC] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    const h = e => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(false); };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
+  }, []);
+
+  const loadComments = async () => {
+    setLoadingC(true);
+    try {
+      const { data } = await api.get(`/community/${slug}/posts/${post.id}/comments`);
+      setComments(data);
+    } catch { toast.error('Failed to load comments'); }
+    finally { setLoadingC(false); }
+  };
+
+  const toggleComments = () => { if (!showComments) loadComments(); setShowComments(s=>!s); };
+
+  const addComment = async () => {
+    if (!commentText.trim()) return;
+    setSubmitting(true);
+    try {
+      const { data } = await api.post(`/community/${slug}/posts/${post.id}/comments`, { body: commentText });
+      setComments(c => [...c, data]);
+      setCommentText('');
+    } catch { toast.error('Failed to comment'); }
+    finally { setSubmitting(false); }
+  };
+
+  const delComment = async (id) => {
+    await api.delete(`/community/${slug}/comments/${id}`).catch(() => {});
+    setComments(c => c.filter(x => x.id !== id));
+  };
+
+  const isLookingFor = post.post_type === 'looking_for';
+
+  return (
+    <div className="card p-4" style={isLookingFor ? { border:'1.5px solid var(--primary-100)' } : {}}>
+      {/* Cross-posted badge */}
+      {post.source_community && post.source_community !== slug && (
+        <div className="flex items-center gap-1 mb-2 text-xs" style={{ color:'var(--text-muted)' }}>
+          <ArrowLeft className="w-3 h-3" /> Cross-posted from {post.source_community} community
+        </div>
+      )}
+
+      {/* Looking For banner */}
+      {isLookingFor && (
+        <div className="flex items-center gap-1.5 mb-2 px-2 py-1 rounded-lg text-xs font-semibold"
+          style={{ backgroundColor:'var(--primary-50)', color:'var(--primary)' }}>
+          <Search className="w-3 h-3" />
+          Looking for {post.looking_for_role || 'someone'}{post.looking_for_desc && ` · ${post.looking_for_desc}`}
+        </div>
+      )}
+
+      {/* Header */}
+      <div className="flex items-start justify-between gap-2 mb-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="avatar w-8 h-8 text-xs font-bold flex items-center justify-center flex-shrink-0"
+            style={{ backgroundColor:'var(--primary-100)', color:'var(--primary)', fontFamily:"'Space Grotesk',sans-serif" }}>
+            {post.author_name?.[0]?.toUpperCase()||'?'}
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold leading-none" style={{ color:'var(--text-primary)' }}>
+              {post.author_name}
+              {post.author_home_community && post.author_home_community !== slug && (
+                <HomeBadge community={post.author_home_community} />
+              )}
+            </p>
+            <p className="text-xs mt-0.5" style={{ color:'var(--text-muted)' }}>
+              {post.author_detail} · {timeAgo(post.created_at)}
+              {post.tag && ` · #${post.tag}`}
+            </p>
+          </div>
+        </div>
+        {post.is_mine && (
+          <div className="relative flex-shrink-0" ref={menuRef}>
+            <button onClick={()=>setMenu(s=>!s)} className="btn-ghost p-1 rounded-full">
+              <MoreVertical className="w-4 h-4"/>
+            </button>
+            {menu && (
+              <div className="absolute right-0 top-7 z-10 rounded-xl shadow-modal py-1 min-w-[120px]"
+                style={{ backgroundColor:'var(--card)', border:'1px solid var(--border)' }}>
+                <button onClick={()=>{setMenu(false);onDelete(post.id);}}
+                  className="flex items-center gap-2 w-full px-3 py-2 text-xs hover:bg-[var(--surface)]"
+                  style={{ color:'#dc2626' }}>
+                  <Trash2 className="w-3 h-3"/> Delete
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {post.title && (
+        <h3 className="text-sm font-bold mb-1" style={{ color:'var(--text-primary)', fontFamily:"'Space Grotesk',sans-serif" }}>
+          {post.title}
+        </h3>
+      )}
+      <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color:'var(--text-secondary)' }}>{post.body}</p>
+
+      {/* Actions */}
+      <div className="flex items-center gap-4 mt-3 pt-2" style={{ borderTop:'1px solid var(--border)' }}>
+        <button onClick={()=>onLike(post.id)}
+          className="flex items-center gap-1.5 text-xs transition-colors"
+          style={{ color: post.liked ? '#E8400C' : 'var(--text-muted)' }}>
+          <Heart className="w-3.5 h-3.5" style={{ fill: post.liked?'#E8400C':'transparent' }}/>
+          {post.likes>0&&post.likes} Like
+        </button>
+        <button onClick={toggleComments}
+          className="flex items-center gap-1.5 text-xs"
+          style={{ color: showComments?'var(--primary)':'var(--text-muted)' }}>
+          <MessageCircle className="w-3.5 h-3.5"/>
+          {post.comment_count>0&&post.comment_count} {showComments?'Hide':'Comment'}
+        </button>
+      </div>
+
+      {showComments && (
+        <div className="mt-3 space-y-2">
+          {loadingC ? <div className="text-xs text-center py-2" style={{color:'var(--text-muted)'}}>Loading…</div>
+          : comments.length===0 ? <p className="text-xs text-center py-2" style={{color:'var(--text-muted)'}}>No comments yet.</p>
+          : comments.map(c=>(
+            <div key={c.id} className="flex gap-2">
+              <div className="avatar w-6 h-6 text-[10px] font-bold flex items-center justify-center flex-shrink-0"
+                style={{ backgroundColor:'var(--surface)', color:'var(--text-muted)' }}>
+                {c.author_name?.[0]?.toUpperCase()||'?'}
+              </div>
+              <div className="flex-1 rounded-xl px-3 py-1.5" style={{backgroundColor:'var(--surface)'}}>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold" style={{color:'var(--text-primary)'}}>
+                    {c.author_name}
+                    {c.home_community && <HomeBadge community={c.home_community}/>}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px]" style={{color:'var(--text-muted)'}}>{timeAgo(c.created_at)}</span>
+                    {c.is_mine&&<button onClick={()=>delComment(c.id)} style={{color:'#dc2626'}}><Trash2 className="w-3 h-3"/></button>}
+                  </div>
+                </div>
+                <p className="text-xs mt-0.5" style={{color:'var(--text-secondary)'}}>{c.body}</p>
+              </div>
+            </div>
+          ))}
+          <div className="flex gap-2">
+            <input className="input flex-1 text-xs py-2" placeholder="Comment…" maxLength={500}
+              value={commentText} onChange={e=>setCommentText(e.target.value)}
+              onKeyDown={e=>e.key==='Enter'&&!e.shiftKey&&addComment()} />
+            <button onClick={addComment} disabled={!commentText.trim()||submitting}
+              className="btn-primary px-3 py-2 rounded-lg flex-shrink-0">
+              <Send className="w-3 h-3"/>
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Chat Bubble ───────────────────────────────────────────────────
+function ChatBubble({ msg, isMe }) {
+  return (
+    <div className={`flex gap-2 ${isMe?'flex-row-reverse':''}`}>
+      {!isMe&&(
+        <div className="avatar w-7 h-7 text-xs font-bold flex items-center justify-center flex-shrink-0 mt-auto"
+          style={{backgroundColor:'var(--primary-100)',color:'var(--primary)'}}>
+          {msg.sender_name?.[0]?.toUpperCase()||'?'}
+        </div>
+      )}
+      <div className={`max-w-[70%] ${isMe?'items-end':'items-start'} flex flex-col gap-0.5`}>
+        {!isMe&&(
+          <span className="text-[10px] px-1" style={{color:'var(--text-muted)'}}>
+            {msg.sender_name}
+            {msg.home_community&&<HomeBadge community={msg.home_community}/>}
+          </span>
+        )}
+        <div className="px-3 py-2 rounded-2xl text-sm"
+          style={{
+            backgroundColor: isMe?'var(--primary)':'var(--surface)',
+            color: isMe?'#fff':'var(--text-primary)',
+            borderBottomRightRadius: isMe?4:undefined,
+            borderBottomLeftRadius: isMe?undefined:4,
+          }}>
+          {msg.content}
+        </div>
+        <span className="text-[10px] px-1" style={{color:'var(--text-muted)'}}>{timeAgo(msg.created_at)}</span>
+      </div>
+    </div>
+  );
+}
+
+// ── Members Panel ─────────────────────────────────────────────────
+function MembersPanel({ members, onCall, onClose }) {
+  const [search, setSearch] = useState('');
+  const filtered = members.filter(m => m.name?.toLowerCase().includes(search.toLowerCase()));
+  return (
+    <div className="card h-full flex flex-col">
+      <div className="flex items-center justify-between px-4 py-3" style={{borderBottom:'1px solid var(--border)'}}>
+        <h3 className="text-sm font-bold" style={{fontFamily:"'Space Grotesk',sans-serif",color:'var(--text-primary)'}}>
+          Members ({members.length})
+        </h3>
+        {onClose&&<button onClick={onClose} className="btn-ghost p-1 rounded-full"><X className="w-4 h-4"/></button>}
+      </div>
+      <div className="px-3 py-2" style={{borderBottom:'1px solid var(--border)'}}>
+        <input className="input text-xs py-2 w-full" placeholder="Search members…"
+          value={search} onChange={e=>setSearch(e.target.value)} />
+      </div>
+      <div className="flex-1 overflow-y-auto p-3 space-y-2">
+        {filtered.map(m=>(
+          <div key={m.user_id} className="flex items-center gap-2 p-2 rounded-xl hover:bg-[var(--surface)] transition-colors">
+            <div className="avatar w-8 h-8 text-xs font-bold flex items-center justify-center flex-shrink-0"
+              style={{backgroundColor:'var(--primary-100)',color:'var(--primary)'}}>
+              {m.name?.[0]?.toUpperCase()||'?'}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-semibold truncate" style={{color:'var(--text-primary)'}}>
+                {m.name||'Unknown'}
+              </p>
+              {m.home_community&&<HomeBadge community={m.home_community}/>}
+              {m.detail&&<p className="text-[10px] truncate" style={{color:'var(--text-muted)'}}>{m.detail}</p>}
+            </div>
+            <button onClick={()=>onCall(m)}
+              className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 transition-colors hover:bg-[var(--primary-100)]"
+              title="Call">
+              <Phone className="w-3.5 h-3.5" style={{color:'var(--primary)'}}/>
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Groups Panel ──────────────────────────────────────────────────
+function GroupsPanel({ groups, members, onSelectGroup, onCreateGroup, selectedGroupId }) {
+  const [showCreate, setShowCreate] = useState(false);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [newGroupDesc, setNewGroupDesc] = useState('');
+  const [selectedInvites, setSelectedInvites] = useState([]);
+  const [creating, setCreating] = useState(false);
+
+  const toggleInvite = (uid) => setSelectedInvites(ids =>
+    ids.includes(uid) ? ids.filter(x=>x!==uid) : [...ids, uid]
+  );
+
+  const createGroup = async () => {
+    if (!newGroupName.trim()) { toast.error('Group name required'); return; }
+    setCreating(true);
+    try {
+      const { data } = await api.post('/community/groups/create', {
+        name: newGroupName, description: newGroupDesc,
+        invite_user_ids: selectedInvites,
+      });
+      toast.success('Group created!');
+      onCreateGroup(data);
+      setShowCreate(false);
+      setNewGroupName(''); setNewGroupDesc(''); setSelectedInvites([]);
+    } catch (err) {
+      toast.error(err.response?.data?.error||'Failed');
+    } finally { setCreating(false); }
+  };
+
+  return (
+    <div className="card h-full flex flex-col">
+      <div className="flex items-center justify-between px-4 py-3" style={{borderBottom:'1px solid var(--border)'}}>
+        <h3 className="text-sm font-bold" style={{fontFamily:"'Space Grotesk',sans-serif",color:'var(--text-primary)'}}>
+          My Groups
+        </h3>
+        <button onClick={()=>setShowCreate(s=>!s)}
+          className="w-7 h-7 rounded-full flex items-center justify-center"
+          style={{backgroundColor:'var(--primary-100)'}}>
+          <Plus className="w-3.5 h-3.5" style={{color:'var(--primary)'}}/>
+        </button>
+      </div>
+
+      {showCreate && (
+        <div className="p-3 space-y-2" style={{borderBottom:'1px solid var(--border)'}}>
+          <input className="input w-full text-sm py-2" placeholder="Group name *"
+            value={newGroupName} onChange={e=>setNewGroupName(e.target.value)} />
+          <input className="input w-full text-sm py-2" placeholder="Description (optional)"
+            value={newGroupDesc} onChange={e=>setNewGroupDesc(e.target.value)} />
+          {members.length>0&&(
+            <div>
+              <p className="text-xs font-semibold mb-1" style={{color:'var(--text-muted)'}}>Invite members:</p>
+              <div className="max-h-28 overflow-y-auto space-y-1">
+                {members.map(m=>(
+                  <button key={m.user_id} onClick={()=>toggleInvite(m.user_id)}
+                    className="flex items-center gap-2 w-full px-2 py-1.5 rounded-lg text-xs transition-colors"
+                    style={{backgroundColor:selectedInvites.includes(m.user_id)?'var(--primary-50)':'transparent'}}>
+                    <div className={`w-4 h-4 rounded flex items-center justify-center flex-shrink-0 border`}
+                      style={{
+                        backgroundColor:selectedInvites.includes(m.user_id)?'var(--primary)':'transparent',
+                        borderColor:selectedInvites.includes(m.user_id)?'var(--primary)':'var(--border)',
+                      }}>
+                      {selectedInvites.includes(m.user_id)&&<Check className="w-2.5 h-2.5 text-white"/>}
+                    </div>
+                    <span style={{color:'var(--text-primary)'}}>{m.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <button onClick={createGroup} disabled={creating}
+            className="btn-primary w-full py-2 rounded-lg text-xs">
+            {creating?'Creating…':'Create Group'}
+          </button>
+        </div>
+      )}
+
+      <div className="flex-1 overflow-y-auto p-3 space-y-2">
+        {groups.length===0&&!showCreate&&(
+          <p className="text-xs text-center py-4" style={{color:'var(--text-muted)'}}>
+            No groups yet. Create one to start a private chat.
+          </p>
+        )}
+        {groups.map(g=>(
+          <button key={g.id} onClick={()=>onSelectGroup(g)}
+            className="w-full text-left p-3 rounded-xl transition-colors"
+            style={{backgroundColor:selectedGroupId===g.id?'var(--primary-50)':'var(--surface)'}}>
+            <p className="text-sm font-semibold truncate"
+              style={{color:selectedGroupId===g.id?'var(--primary)':'var(--text-primary)',fontFamily:"'Space Grotesk',sans-serif"}}>
+              {g.name}
+            </p>
+            <p className="text-xs truncate" style={{color:'var(--text-muted)'}}>
+              {g.member_count} members{g.last_message&&` · ${g.last_message.slice(0,30)}…`}
+            </p>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Group Chat Panel ──────────────────────────────────────────────
+function GroupChatPanel({ group, myUserId, socket, onStartCall, onClose }) {
+  const [messages, setMessages] = useState([]);
+  const [text, setText]         = useState('');
+  const [sending, setSending]   = useState(false);
+  const bottomRef = useRef(null);
+
+  useEffect(() => {
+    api.get(`/community/groups/${group.id}/chat`).then(r => setMessages(r.data)).catch(()=>{});
+    if (socket) socket.emit('group:join_room', { group_id: group.id });
+  }, [group.id, socket]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const handler = ({ group_id, message }) => {
+      if (group_id === group.id) setMessages(m => [...m, message]);
+    };
+    socket.on('community:message', handler);
+    return () => socket.off('community:message', handler);
+  }, [socket, group.id]);
+
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior:'smooth' }); }, [messages]);
+
+  const send = async () => {
+    if (!text.trim()) return;
+    setSending(true);
+    try {
+      await api.post(`/community/groups/${group.id}/chat`, { content: text.trim() });
+      setText('');
+    } catch { toast.error('Failed to send'); }
+    finally { setSending(false); }
+  };
+
+  return (
+    <div className="card flex flex-col" style={{height:'100%'}}>
+      <div className="flex items-center justify-between px-4 py-3" style={{borderBottom:'1px solid var(--border)'}}>
+        <div>
+          <h3 className="text-sm font-bold" style={{fontFamily:"'Space Grotesk',sans-serif",color:'var(--text-primary)'}}>
+            {group.name}
+          </h3>
+          <p className="text-xs" style={{color:'var(--text-muted)'}}>{group.member_count} members</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={onStartCall}
+            className="w-8 h-8 rounded-full flex items-center justify-center"
+            style={{backgroundColor:'var(--primary-100)'}}>
+            <Phone className="w-4 h-4" style={{color:'var(--primary)'}}/>
+          </button>
+          <button onClick={onClose} className="btn-ghost p-1 rounded-full"><X className="w-4 h-4"/></button>
+        </div>
+      </div>
+      <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        {messages.map(m=><ChatBubble key={m.id} msg={m} isMe={m.sender_id===myUserId}/>)}
+        <div ref={bottomRef}/>
+      </div>
+      <div className="flex gap-2 p-3" style={{borderTop:'1px solid var(--border)'}}>
+        <input className="input flex-1 text-sm py-2" placeholder="Message…"
+          value={text} onChange={e=>setText(e.target.value)}
+          onKeyDown={e=>e.key==='Enter'&&!e.shiftKey&&send()} />
+        <button onClick={send} disabled={!text.trim()||sending}
+          className="btn-primary px-3 py-2 rounded-lg flex-shrink-0">
+          <Send className="w-4 h-4"/>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Main Page ─────────────────────────────────────────────────────
+export default function CommunityPage() {
+  const { slug }            = useParams();
+  const { user, loading }   = useAuth();
+  const { socket }          = useSocket();
+  const router              = useRouter();
+
+  const [tab, setTab]       = useState('chat'); // chat | posts
+  const [panel, setPanel]   = useState('members'); // members | groups
+  const [info, setInfo]     = useState(null);
+  const [members, setMembers] = useState([]);
+  const [groups, setGroups]   = useState([]);
+  const [posts, setPosts]     = useState([]);
+  const [chatMsgs, setChatMsgs] = useState([]);
+  const [chatText, setChatText] = useState('');
+  const [sending, setSending]   = useState(false);
+  const [loadingData, setLoadingData] = useState(true);
+  const [showNewPost, setShowNewPost] = useState(false);
+  const [memberships, setMemberships] = useState([]);
+  const [selectedGroup, setSelectedGroup] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Inline call state
+  const [activeCall, setActiveCall]   = useState(null);
+  const [incomingCall, setIncomingCall] = useState(null);
+
+  const chatBottomRef = useRef(null);
+  const validSlugs = ['investor','startup','newbie'];
+  const meta = META[slug] || META.startup;
+
+  // redirect if not valid
+  useEffect(() => {
+    if (!loading && !user) router.push('/login');
+    if (!loading && user && !validSlugs.includes(slug)) router.push('/community');
+  }, [user, loading, slug, router]);
+
+  // load community data
+  useEffect(() => {
+    if (!user) return;
+    const load = async () => {
+      setLoadingData(true);
+      try {
+        const [infoR, membR, chatR, postsR, groupsR, myCommR] = await Promise.all([
+          api.get(`/community/${slug}`),
+          api.get(`/community/${slug}/members`).catch(()=>({data:[]})),
+          api.get(`/community/${slug}/chat`).catch(()=>({data:[]})),
+          api.get(`/community/${slug}/posts`).catch(()=>({data:[]})),
+          api.get('/community/groups/list').catch(()=>({data:[]})),
+          api.get('/community/my-communities').catch(()=>({data:[]})),
+        ]);
+        setInfo(infoR.data);
+        setMembers(membR.data);
+        setChatMsgs(chatR.data);
+        setPosts(postsR.data);
+        setGroups(groupsR.data);
+        setMemberships(myCommR.data.map(m=>m.community));
+      } catch (err) {
+        if (err.response?.status === 403) router.push('/community');
+      } finally { setLoadingData(false); }
+    };
+    load();
+  }, [user, slug]);
+
+  // socket — community chat + calls
+  useEffect(() => {
+    if (!socket) return;
+    socket.emit('community:join_room', { community: slug });
+
+    const onMessage = ({ community, message }) => {
+      if (community === slug) setChatMsgs(m => [...m, message]);
+    };
+    const onIncoming = (call) => setIncomingCall(call);
+    const onAccepted = ({ call_id, room_url, token }) => {
+      setActiveCall({ call_id, room_url, token });
+      toast.dismiss();
+    };
+    const onDeclined = () => { toast('Call was declined.'); setActiveCall(null); };
+    const onEnded    = () => { setActiveCall(null); };
+    const onGroupCall = ({ call_id, room_url, token, caller_name }) => {
+      toast(`${caller_name} started a group call`, { duration: 10000 });
+      setIncomingCall({ call_id, room_url, token, caller_name, is_group: true });
+    };
+
+    socket.on('community:message',  onMessage);
+    socket.on('call:incoming',      onIncoming);
+    socket.on('call:accepted',      onAccepted);
+    socket.on('call:declined',      onDeclined);
+    socket.on('call:ended',         onEnded);
+    socket.on('call:group_started', onGroupCall);
+
+    return () => {
+      socket.emit('community:leave_room', { community: slug });
+      socket.off('community:message',  onMessage);
+      socket.off('call:incoming',      onIncoming);
+      socket.off('call:accepted',      onAccepted);
+      socket.off('call:declined',      onDeclined);
+      socket.off('call:ended',         onEnded);
+      socket.off('call:group_started', onGroupCall);
+    };
+  }, [socket, slug]);
+
+  // auto-scroll chat
+  useEffect(() => { chatBottomRef.current?.scrollIntoView({ behavior:'smooth' }); }, [chatMsgs]);
+
+  const sendChat = async () => {
+    if (!chatText.trim()) return;
+    setSending(true);
+    try {
+      await api.post(`/community/${slug}/chat`, { content: chatText.trim() });
+      setChatText('');
+    } catch { toast.error('Failed to send'); }
+    finally { setSending(false); }
+  };
+
+  const handleLike = async (postId) => {
+    const { data } = await api.post(`/community/${slug}/posts/${postId}/like`);
+    setPosts(ps => ps.map(p => p.id===postId ? {...p, liked:data.liked, likes:data.likes} : p));
+  };
+
+  const handleDeletePost = async (postId) => {
+    if (!confirm('Delete post?')) return;
+    await api.delete(`/community/${slug}/posts/${postId}`);
+    setPosts(ps => ps.filter(p=>p.id!==postId));
+    toast.success('Deleted');
+  };
+
+  const handleCall = async (member) => {
+    try {
+      const { data } = await api.post('/community/calls/initiate', { callee_id: member.user_id });
+      setActiveCall({ ...data, other_name: member.name });
+      toast('Calling…', { duration: 30000 });
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to call');
+    }
+  };
+
+  const acceptCall = async (call_id) => {
+    try {
+      const { data } = await api.post(`/community/calls/${call_id}/accept`);
+      setIncomingCall(null);
+      setActiveCall({ call_id, room_url: data.room_url, token: data.token });
+    } catch { toast.error('Failed to accept'); }
+  };
+
+  const declineCall = async (call_id) => {
+    await api.post(`/community/calls/${call_id}/decline`).catch(()=>{});
+    setIncomingCall(null);
+  };
+
+  const startGroupCall = async () => {
+    if (!selectedGroup) return;
+    try {
+      const { data } = await api.post(`/community/groups/${selectedGroup.id}/call/start`);
+      setActiveCall({ call_id: data.call_id, room_url: data.room_url, token: data.token });
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to start call');
+    }
+  };
+
+  const joinGroupCall = (call) => {
+    setIncomingCall(null);
+    setActiveCall({ call_id: call.call_id, room_url: call.room_url, token: call.token });
+  };
+
+  if (loading || !user) return null;
+
+  if (loadingData) return (
+    <div className="page-shell">
+      <Navbar/>
+      <main className="max-w-feed mx-auto px-4 py-8">
+        <div className="skeleton h-16 rounded-xl mb-4"/>
+        <div className="skeleton h-96 rounded-xl"/>
+      </main>
+    </div>
+  );
+
+  if (info && !info.membership) {
+    return (
+      <div className="page-shell">
+        <Navbar/>
+        <main className="max-w-lg mx-auto px-4 py-20 text-center">
+          <Lock className="w-10 h-10 mx-auto mb-4" style={{color:'var(--primary)'}}/>
+          <h1 className="text-xl font-bold mb-2" style={{fontFamily:"'Space Grotesk',sans-serif",color:'var(--text-primary)'}}>
+            Join this community first
+          </h1>
+          <p className="text-sm mb-5" style={{color:'var(--text-secondary)'}}>
+            You need to join {meta.label} before you can chat or post.
+          </p>
+          <button onClick={()=>router.push('/community')} className="btn-primary px-6 py-2.5 rounded-lg">
+            Go to Communities
+          </button>
+        </main>
+      </div>
+    );
+  }
+
+  const Icon = meta.icon;
+
+  return (
+    <div className="page-shell">
+      <Navbar/>
+
+      {/* Inline call overlay */}
+      {activeCall && (
+        <InlineCall
+          callData={activeCall}
+          onEnd={() => setActiveCall(null)}
+        />
+      )}
+
+      {/* Incoming call toast */}
+      {incomingCall && !incomingCall.is_group && (
+        <IncomingCallToast
+          call={incomingCall}
+          onAccept={acceptCall}
+          onDecline={declineCall}
+        />
+      )}
+      {incomingCall && incomingCall.is_group && (
+        <div className="fixed bottom-24 right-4 z-[200] w-72 rounded-2xl p-4 shadow-modal"
+          style={{backgroundColor:'var(--card)',border:'2px solid #059669'}}>
+          <p className="text-sm font-bold mb-1" style={{color:'var(--text-primary)'}}>
+            {incomingCall.caller_name} started a group call
+          </p>
+          <div className="flex gap-2 mt-2">
+            <button onClick={()=>setIncomingCall(null)} className="flex-1 py-2 rounded-xl text-xs"
+              style={{backgroundColor:'#fef2f2',color:'#dc2626'}}>Ignore</button>
+            <button onClick={()=>joinGroupCall(incomingCall)} className="flex-1 py-2 rounded-xl text-xs"
+              style={{backgroundColor:'#dcfce7',color:'#16a34a'}}>Join Call</button>
+          </div>
+        </div>
+      )}
+
+      {/* New Post Modal */}
+      {showNewPost && (
+        <NewPostModal slug={slug} memberships={memberships}
+          onClose={()=>setShowNewPost(false)}
+          onCreated={p=>setPosts(ps=>[{...p,likes:0,liked:false,comment_count:0,is_mine:true},...ps])}
+        />
+      )}
+
+      <main className="max-w-feed mx-auto px-4 py-6">
+        {/* Header */}
+        <div className="flex items-center gap-3 mb-5">
+          <button onClick={()=>router.push('/community')} className="btn-ghost p-2 rounded-full">
+            <ArrowLeft className="w-4 h-4"/>
+          </button>
+          <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+            style={{backgroundColor:meta.bg}}>
+            <Icon className="w-5 h-5" style={{color:meta.color}}/>
+          </div>
+          <div className="flex-1 min-w-0">
+            <h1 className="text-lg font-bold truncate"
+              style={{fontFamily:"'Space Grotesk',sans-serif",color:'var(--text-primary)'}}>
+              {meta.label}
+            </h1>
+            <p className="text-xs" style={{color:'var(--text-muted)'}}>
+              {info?.member_count??'—'} members
+            </p>
+          </div>
+          <button onClick={()=>setSidebarOpen(s=>!s)} className="md:hidden btn-secondary p-2 rounded-lg">
+            <Users className="w-4 h-4"/>
+          </button>
+        </div>
+
+        <div className="flex gap-4">
+          {/* Main content */}
+          <div className="flex-1 min-w-0">
+            {/* Tabs */}
+            <div className="flex gap-1 mb-4 p-1 rounded-xl" style={{backgroundColor:'var(--surface)'}}>
+              {[{id:'chat',label:'Live Chat',icon:MessageCircle},{id:'posts',label:'Posts',icon:Rss}].map(({id,label,icon:TIcon})=>(
+                <button key={id} onClick={()=>setTab(id)}
+                  className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-sm font-semibold transition-all"
+                  style={{
+                    backgroundColor:tab===id?'var(--card)':'transparent',
+                    color:tab===id?'var(--primary)':'var(--text-muted)',
+                    boxShadow:tab===id?'var(--shadow-sm)':'none',
+                  }}>
+                  <TIcon className="w-4 h-4"/> {label}
+                </button>
+              ))}
+            </div>
+
+            {/* CHAT TAB */}
+            {tab==='chat'&&(
+              <>
+                {selectedGroup ? (
+                  <GroupChatPanel
+                    group={selectedGroup}
+                    myUserId={user.id}
+                    socket={socket}
+                    onStartCall={startGroupCall}
+                    onClose={()=>setSelectedGroup(null)}
+                  />
+                ) : (
+                  <div className="card flex flex-col" style={{height:'60vh'}}>
+                    <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                      {chatMsgs.length===0&&(
+                        <p className="text-xs text-center py-8" style={{color:'var(--text-muted)'}}>
+                          No messages yet. Say hello!
+                        </p>
+                      )}
+                      {chatMsgs.map(m=>(
+                        <ChatBubble key={m.id} msg={m} isMe={m.sender_id===user.id}/>
+                      ))}
+                      <div ref={chatBottomRef}/>
+                    </div>
+                    <div className="flex gap-2 p-3" style={{borderTop:'1px solid var(--border)'}}>
+                      <input className="input flex-1 text-sm py-2"
+                        placeholder={`Message ${meta.label}…`}
+                        value={chatText} onChange={e=>setChatText(e.target.value)}
+                        onKeyDown={e=>e.key==='Enter'&&!e.shiftKey&&sendChat()} />
+                      <button onClick={sendChat} disabled={!chatText.trim()||sending}
+                        className="btn-primary px-3 py-2 rounded-lg flex-shrink-0">
+                        <Send className="w-4 h-4"/>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* POSTS TAB */}
+            {tab==='posts'&&(
+              <>
+                <button onClick={()=>setShowNewPost(true)}
+                  className="w-full mb-4 card p-4 flex items-center gap-3 cursor-pointer"
+                  style={{border:'1.5px dashed var(--border)'}}>
+                  <div className="w-7 h-7 rounded-lg flex items-center justify-center"
+                    style={{backgroundColor:'var(--primary-100)'}}>
+                    <Plus className="w-4 h-4" style={{color:'var(--primary)'}}/>
+                  </div>
+                  <span className="text-sm" style={{color:'var(--text-muted)'}}>
+                    Share a post, raise funds, or post a looking-for…
+                  </span>
+                </button>
+                {posts.length===0?(
+                  <div className="text-center py-16 text-sm" style={{color:'var(--text-muted)'}}>
+                    No posts yet.
+                  </div>
+                ):(
+                  <div className="space-y-4">
+                    {posts.map(p=>(
+                      <PostCard key={p.id} post={p} slug={slug}
+                        onLike={handleLike} onDelete={handleDeletePost}/>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Sidebar — desktop */}
+          <div className="hidden md:flex flex-col gap-4 w-64 flex-shrink-0">
+            <div style={{height:'280px'}}>
+              <MembersPanel
+                members={members.filter(m=>m.user_id!==user.id)}
+                onCall={handleCall}
+                onClose={null}
+              />
+            </div>
+            <div style={{flex:1,minHeight:200}}>
+              <GroupsPanel
+                groups={groups}
+                members={members.filter(m=>m.user_id!==user.id)}
+                selectedGroupId={selectedGroup?.id}
+                onSelectGroup={g=>{setSelectedGroup(g);setTab('chat');}}
+                onCreateGroup={g=>setGroups(gs=>[g,...gs])}
+              />
+            </div>
+          </div>
+        </div>
+      </main>
+
+      {/* Mobile sidebar overlay */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-40 flex md:hidden">
+          <div className="absolute inset-0 bg-black/50" onClick={()=>setSidebarOpen(false)}/>
+          <div className="relative ml-auto w-72 h-full flex flex-col gap-4 p-4"
+            style={{backgroundColor:'var(--bg)'}}>
+            <div style={{height:'50%'}}>
+              <MembersPanel
+                members={members.filter(m=>m.user_id!==user.id)}
+                onCall={m=>{handleCall(m);setSidebarOpen(false);}}
+                onClose={()=>setSidebarOpen(false)}
+              />
+            </div>
+            <div style={{flex:1}}>
+              <GroupsPanel
+                groups={groups}
+                members={members.filter(m=>m.user_id!==user.id)}
+                selectedGroupId={selectedGroup?.id}
+                onSelectGroup={g=>{setSelectedGroup(g);setTab('chat');setSidebarOpen(false);}}
+                onCreateGroup={g=>setGroups(gs=>[g,...gs])}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

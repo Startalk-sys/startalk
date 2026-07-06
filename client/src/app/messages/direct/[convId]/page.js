@@ -1,0 +1,159 @@
+'use client';
+import { useEffect, useState, useRef } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import Navbar from '@/components/Navbar';
+import { useAuth } from '@/context/AuthContext';
+import { useSocket } from '@/context/SocketContext';
+import api from '@/lib/api';
+import toast from 'react-hot-toast';
+import { Send, ArrowLeft } from 'lucide-react';
+
+export default function DirectChatPage() {
+  const { convId } = useParams();
+  const { user, loading } = useAuth();
+  const { socket } = useSocket();
+  const router = useRouter();
+  const [messages, setMessages] = useState([]);
+  const [partnerName, setPartnerName] = useState('');
+  const [input, setInput] = useState('');
+  const [sending, setSending] = useState(false);
+  const bottomRef = useRef(null);
+
+  useEffect(() => {
+    if (!loading && !user) router.push('/login');
+  }, [user, loading, router]);
+
+  useEffect(() => {
+    if (!user) return;
+    api.get(`/direct/${convId}/messages`)
+      .then((r) => setMessages(r.data))
+      .catch(() => toast.error('Failed to load messages'));
+
+    // Get partner name from conversations list
+    api.get('/direct').then((r) => {
+      const conv = r.data.find((c) => c.id === convId);
+      if (conv) setPartnerName(conv.partner_name);
+    }).catch(() => {});
+  }, [user, convId]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const handler = ({ conversation_id, message }) => {
+      if (conversation_id !== convId) return;
+      setMessages((prev) => {
+        if (prev.find((m) => m.id === message.id)) return prev;
+        return [...prev, message];
+      });
+    };
+    socket.on('direct:message', handler);
+    return () => socket.off('direct:message', handler);
+  }, [socket, convId]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const send = async (e) => {
+    e.preventDefault();
+    if (!input.trim() || sending) return;
+    setSending(true);
+    try {
+      await api.post(`/direct/${convId}/messages`, { content: input.trim() });
+      setInput('');
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to send');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  if (loading || !user) return null;
+
+  return (
+    <div className="page-shell flex flex-col" style={{ minHeight: '100dvh' }}>
+      <Navbar />
+
+      {/* Chat header */}
+      <div
+        className="fixed top-0 md:left-[245px] left-0 right-0 z-40 flex items-center gap-3 px-4 py-3 border-b"
+        style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)' }}
+      >
+        <button onClick={() => router.push('/messages')} className="btn-ghost p-2 rounded-full">
+          <ArrowLeft className="w-4 h-4" />
+        </button>
+        <div
+          className="avatar w-9 h-9 text-sm font-bold flex items-center justify-center flex-shrink-0"
+          style={{ backgroundColor: 'var(--primary-100)', color: 'var(--primary)', fontFamily: "'Space Grotesk', sans-serif" }}
+        >
+          {partnerName?.[0]?.toUpperCase() || '?'}
+        </div>
+        <div>
+          <p className="font-semibold text-sm" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
+            {partnerName || 'Loading…'}
+          </p>
+          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Direct message</p>
+        </div>
+      </div>
+
+      {/* Message list */}
+      <main
+        className="flex-1 overflow-y-auto px-4 pb-24"
+        style={{ paddingTop: '72px' }}
+      >
+        <div className="max-w-2xl mx-auto py-4 space-y-3">
+          {messages.length === 0 && (
+            <p className="text-center text-sm py-10" style={{ color: 'var(--text-muted)' }}>
+              Say hello! This is the start of your conversation.
+            </p>
+          )}
+          {messages.map((m) => {
+            const isMe = m.sender_id === user.id;
+            return (
+              <div key={m.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
+                <div
+                  className="max-w-[70%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed"
+                  style={{
+                    backgroundColor: isMe ? 'var(--primary)' : 'var(--surface)',
+                    color: isMe ? '#fff' : 'var(--text-primary)',
+                    borderBottomRightRadius: isMe ? '4px' : undefined,
+                    borderBottomLeftRadius: !isMe ? '4px' : undefined,
+                  }}
+                >
+                  {!isMe && (
+                    <p className="text-[10px] font-semibold mb-1 opacity-70">{m.sender_name}</p>
+                  )}
+                  {m.content}
+                </div>
+              </div>
+            );
+          })}
+          <div ref={bottomRef} />
+        </div>
+      </main>
+
+      {/* Input bar */}
+      <form
+        onSubmit={send}
+        className="fixed bottom-0 md:left-[245px] left-0 right-0 border-t px-4 py-3 flex gap-3 items-center"
+        style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)' }}
+      >
+        <input
+          className="input flex-1 rounded-full text-sm"
+          placeholder="Type a message…"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          style={{ backgroundColor: 'var(--surface)' }}
+          autoFocus
+        />
+        <button
+          type="submit"
+          disabled={!input.trim() || sending}
+          className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 transition-all"
+          style={{ backgroundColor: input.trim() ? 'var(--primary)' : 'var(--border)' }}
+        >
+          <Send className="w-4 h-4 text-white" />
+        </button>
+      </form>
+    </div>
+  );
+}

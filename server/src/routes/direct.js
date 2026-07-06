@@ -1,0 +1,130 @@
+const router   = require('express').Router();
+const auth     = require('../middleware/auth');
+const db       = require('../db');
+const { getIO } = require('../socket');
+const { encrypt, decrypt } = require('../lib/crypto');
+
+// GET /api/direct — list my direct conversations with partner info
+router.get('/', auth, async (req, res) => {
+  try {
+    const { rows } = await db.query(
+      `SELECT
+         dc.id,
+         dc.created_at,
+         other.id         AS partner_id,
+         other.role       AS partner_role,
+         COALESCE(ip.name, sp.name, np.name, other.email) AS partner_name,
+         (SELECT content FROM direct_messages dm
+          WHERE dm.conversation_id = dc.id
+          ORDER BY dm.created_at DESC LIMIT 1) AS last_message_raw,
+         (SELECT created_at FROM direct_messages dm
+          WHERE dm.conversation_id = dc.id
+          ORDER BY dm.created_at DESC LIMIT 1) AS last_message_at,
+         (SELECT COUNT(*) FROM direct_messages dm
+          WHERE dm.conversation_id = dc.id AND dm.sender_id != $1 AND dm.read = FALSE)::int AS unread_count
+       FROM direct_conversations dc
+       JOIN users other ON other.id = CASE
+         WHEN dc.user_a_id = $1 THEN dc.user_b_id
+         ELSE dc.user_a_id
+       END
+       LEFT JOIN investor_profiles ip ON ip.user_id = other.id
+       LEFT JOIN startup_profiles  sp ON sp.user_id = other.id
+       LEFT JOIN newbie_profiles   np ON np.user_id = other.id
+       WHERE dc.user_a_id = $1 OR dc.user_b_id = $1
+       ORDER BY last_message_at DESC NULLS LAST, dc.created_at DESC`,
+      [req.user.id]
+    );
+
+    const processed = rows.map(row => ({
+      ...row,
+      last_message: row.last_message_raw ? decrypt(row.last_message_raw) : null,
+      last_message_raw: undefined,
+    }));
+
+    res.json(processed);
+  } catch (err) {
+    console.error('[DIRECT LIST ERROR]', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// GET /api/direct/:id/messages
+router.get('/:id/messages', auth, async (req, res) => {
+  try {
+    const { rows: [conv] } = await db.query(
+      `SELECT * FROM direct_conversations WHERE id=$1 AND (user_a_id=$2 OR user_b_id=$2)`,
+      [req.params.id, req.user.id]
+    );
+    if (!conv) return res.status(403).json({ error: 'Access denied' });
+
+    const { rows } = await db.query(
+      `SELECT dm.id, dm.conversation_id, dm.sender_id, dm.content,
+              dm.read, dm.created_at,
+              COALESCE(ip.name, sp.name, np.name, u.email) AS sender_name
+       FROM direct_messages dm
+       JOIN users u ON u.id = dm.sender_id
+       LEFT JOIN investor_profiles ip ON ip.user_id = u.id
+       LEFT JOIN startup_profiles  sp ON sp.user_id = u.id
+       LEFT JOIN newbie_profiles   np ON np.user_id = u.id
+       WHERE dm.conversation_id = $1
+       ORDER BY dm.created_at ASC`,
+      [req.params.id]
+    );
+
+    // Mark messages from the other person as read
+    await db.query(
+      `UPDATE direct_messages SET read=TRUE
+       WHERE conversation_id=$1 AND sender_id != $2 AND read=FALSE`,
+      [req.params.id, req.user.id]
+    );
+
+    const decrypted = rows.map(row => ({ ...row, content: decrypt(row.content) }));
+    res.json(decrypted);
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// POST /api/direct/:id/messages
+router.post('/:id/messages', auth, async (req, res) => {
+  const { content } = req.body;
+  if (!content?.trim()) return res.status(400).json({ error: 'content is required' });
+
+  try {
+    const { rows: [conv] } = await db.query(
+      `SELECT * FROM direct_conversations WHERE id=$1 AND (user_a_id=$2 OR user_b_id=$2)`,
+      [req.params.id, req.user.id]
+    );
+    if (!conv) return res.status(403).json({ error: 'Access denied' });
+
+    const { rows: [msg] } = await db.query(
+      `INSERT INTO direct_messages (conversation_id, sender_id, content)
+       VALUES ($1,$2,$3) RETURNING *`,
+      [req.params.id, req.user.id, encrypt(content.trim())]
+    );
+
+    // Get sender display name
+    const { rows: [sender] } = await db.query(
+      `SELECT COALESCE(ip.name, sp.name, np.name, u.email) AS name
+       FROM users u
+       LEFT JOIN investor_profiles ip ON ip.user_id = u.id
+       LEFT JOIN startup_profiles  sp ON sp.user_id = u.id
+       LEFT JOIN newbie_profiles   np ON np.user_id = u.id
+       WHERE u.id = $1`,
+      [req.user.id]
+    );
+
+    const msgWithName = { ...msg, content: content.trim(), sender_name: sender?.name || '' };
+
+    // Emit to both participants
+    const partnerId = conv.user_a_id === req.user.id ? conv.user_b_id : conv.user_a_id;
+    getIO().to(`user:${partnerId}`).emit('direct:message', { conversation_id: req.params.id, message: msgWithName });
+    getIO().to(`user:${req.user.id}`).emit('direct:message', { conversation_id: req.params.id, message: msgWithName });
+
+    res.status(201).json(msgWithName);
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+module.exports = router;
