@@ -22,10 +22,6 @@ router.post('/', async (req, res) => {
       `UPDATE investor_profiles SET verification_status = 'verified' WHERE user_id = $1`,
       [userId]
     );
-    await db.query(
-      `UPDATE startup_profiles SET verification_status = 'verified' WHERE user_id = $1`,
-      [userId]
-    );
 
     if (req.body.makeAdmin) {
       await db.query(`UPDATE users SET role = 'admin' WHERE id = $1`, [userId]);
