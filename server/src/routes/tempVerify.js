@@ -19,15 +19,11 @@ router.post('/', async (req, res) => {
     const userId = users[0].id;
 
     await db.query(
-      `UPDATE investor_profiles
-       SET verification_status = 'verified', submitted_at = COALESCE(submitted_at, NOW())
-       WHERE user_id = $1`,
+      `UPDATE investor_profiles SET verification_status = 'verified' WHERE user_id = $1`,
       [userId]
     );
     await db.query(
-      `UPDATE startup_profiles
-       SET verification_status = 'verified', submitted_at = COALESCE(submitted_at, NOW())
-       WHERE user_id = $1`,
+      `UPDATE startup_profiles SET verification_status = 'verified' WHERE user_id = $1`,
       [userId]
     );
 
