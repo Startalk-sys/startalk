@@ -5,7 +5,6 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js",
     "db:init": "psql -U postgres -f src/db/schema.sql",
     "db:migrate": "node src/db/migrate.js"
   },
