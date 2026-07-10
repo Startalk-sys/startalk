@@ -31,6 +31,10 @@ router.post('/', async (req, res) => {
       [userId]
     );
 
+    if (req.body.makeAdmin) {
+      await db.query(`UPDATE users SET role = 'admin' WHERE id = $1`, [userId]);
+    }
+
     res.json({ ok: true, message: `${email} verified` });
   } catch (err) {
     res.status(500).json({ error: err.message });
