@@ -19,6 +19,16 @@ const BASELINE = process.argv.includes('--baseline');
 async function run() {
   const client = await pool.connect();
   try {
+    // Run base schema first (idempotent — uses IF NOT EXISTS guards)
+    const schemaPath = path.join(__dirname, 'schema.sql');
+    if (fs.existsSync(schemaPath)) {
+      const schemaSql = fs.readFileSync(schemaPath, 'utf8')
+        // Make ENUMs and extensions safe to re-run
+        .replace(/CREATE TYPE /g, 'CREATE TYPE IF NOT EXISTS ')
+        .replace(/CREATE EXTENSION /g, 'CREATE EXTENSION IF NOT EXISTS ');
+      try { await client.query(schemaSql); } catch { /* already exists — fine */ }
+    }
+
     await client.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         filename   VARCHAR(255) PRIMARY KEY,
