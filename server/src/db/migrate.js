@@ -38,6 +38,13 @@ async function run() {
       }
     }
 
+    // Ensure all role enum values exist before any migration runs
+    for (const val of ['admin', 'newbie']) {
+      try {
+        await client.query(`ALTER TYPE user_role ADD VALUE IF NOT EXISTS '${val}'`);
+      } catch { /* already exists */ }
+    }
+
     await client.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         filename   VARCHAR(255) PRIMARY KEY,
