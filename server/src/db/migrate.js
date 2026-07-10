@@ -74,16 +74,29 @@ async function run() {
       if (appliedSet.has(file)) { console.log(`  skip  ${file}`); continue; }
       const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
       console.log(`  run   ${file}`);
-      await client.query('BEGIN');
+
+      // ALTER TYPE ... ADD VALUE cannot run inside a transaction in PostgreSQL
+      const needsNoTx = /ALTER\s+TYPE\s+\S+\s+ADD\s+VALUE/i.test(sql);
+
       try {
-        await client.query(sql);
-        await client.query(
-          'INSERT INTO schema_migrations (filename) VALUES ($1)', [file]
-        );
-        await client.query('COMMIT');
+        if (needsNoTx) {
+          // Run statements individually outside any transaction
+          const stmts = sql.split(';').map(s => s.trim()).filter(s => s.length > 0);
+          for (const stmt of stmts) await client.query(stmt);
+          await client.query(
+            'INSERT INTO schema_migrations (filename) VALUES ($1)', [file]
+          );
+        } else {
+          await client.query('BEGIN');
+          await client.query(sql);
+          await client.query(
+            'INSERT INTO schema_migrations (filename) VALUES ($1)', [file]
+          );
+          await client.query('COMMIT');
+        }
         ran++;
       } catch (err) {
-        await client.query('ROLLBACK');
+        if (!needsNoTx) await client.query('ROLLBACK').catch(() => {});
         console.error(`  FAILED ${file}: ${err.message}`);
         process.exit(1);
       }
