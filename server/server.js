@@ -30,6 +30,7 @@ const isAllowedOrigin = (origin) => {
   if (origin.endsWith('.trycloudflare.com')) return true;
   if (origin.endsWith('.ngrok-free.app')) return true;
   if (origin.endsWith('.ngrok-free.dev')) return true;
+  if (origin.endsWith('.vercel.app')) return true;
   return false;
 };
 
