@@ -80,8 +80,9 @@ async function run() {
 
       try {
         if (needsNoTx) {
-          // Run statements individually outside any transaction
-          const stmts = sql.split(';').map(s => s.trim()).filter(s => s.length > 0);
+          // Strip -- comments first so semicolons inside comments don't split statements
+          const stripped = sql.replace(/--[^\n]*/g, '');
+          const stmts = stripped.split(';').map(s => s.trim()).filter(s => s.length > 0);
           for (const stmt of stmts) await client.query(stmt);
           await client.query(
             'INSERT INTO schema_migrations (filename) VALUES ($1)', [file]
