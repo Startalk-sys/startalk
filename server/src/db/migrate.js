@@ -19,14 +19,23 @@ const BASELINE = process.argv.includes('--baseline');
 async function run() {
   const client = await pool.connect();
   try {
-    // Run base schema first (idempotent — uses IF NOT EXISTS guards)
+    // Run base schema first — execute each statement individually
+    // so "already exists" on one doesn't block the rest
     const schemaPath = path.join(__dirname, 'schema.sql');
     if (fs.existsSync(schemaPath)) {
-      const schemaSql = fs.readFileSync(schemaPath, 'utf8')
-        // Make ENUMs and extensions safe to re-run
-        .replace(/CREATE TYPE /g, 'CREATE TYPE IF NOT EXISTS ')
-        .replace(/CREATE EXTENSION /g, 'CREATE EXTENSION IF NOT EXISTS ');
-      try { await client.query(schemaSql); } catch { /* already exists — fine */ }
+      const schemaSql = fs.readFileSync(schemaPath, 'utf8');
+      const statements = schemaSql
+        .split(';')
+        .map(s => s.trim())
+        .filter(s => s.length > 0);
+      for (const stmt of statements) {
+        try {
+          await client.query(stmt);
+        } catch (err) {
+          if (!err.message.includes('already exists')) throw err;
+          // silently skip if object already exists
+        }
+      }
     }
 
     await client.query(`
