@@ -17,7 +17,7 @@ END $$;
 
 ALTER TABLE users
   ADD CONSTRAINT users_role_check
-  CHECK (role IN ('investor','startup','newbie'));
+  CHECK (role IN ('investor','startup','newbie','admin'));
 
 -- 2. Community memberships ────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS community_memberships (
