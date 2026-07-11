@@ -10,7 +10,7 @@ import {
   Search, Briefcase, DollarSign, Heart, Video, X,
   ShieldCheck, ChevronRight, Clock, Edit2, CheckCircle,
   User, AlertCircle, ShieldX, Bell, Star, MessageSquare, Users,
-  Send, TrendingUp, Lightbulb,
+  Send, TrendingUp, Lightbulb, PhoneCall,
 } from 'lucide-react';
 import { useNotifications } from '@/context/NotificationsContext';
 
