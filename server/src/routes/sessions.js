@@ -141,6 +141,30 @@ router.get('/active', auth, async (req, res) => {
   }
 });
 
+// ── GET /api/sessions/my-pitch — founder's active accepted invite ──
+router.get('/my-pitch', auth, async (req, res) => {
+  if (req.user.role !== 'startup')
+    return res.status(403).json({ error: 'Founders only' });
+  try {
+    const { rows } = await db.query(
+      `SELECT si.id AS invite_id, si.session_id, si.queue_position,
+              ip.name AS investor_name
+       FROM session_invites si
+       JOIN sessions s ON si.session_id = s.id
+       JOIN investor_profiles ip ON s.investor_id = ip.id
+       WHERE si.founder_user_id = $1
+         AND si.status = 'accepted'
+         AND s.status = 'active'
+       ORDER BY si.created_at DESC
+       LIMIT 1`,
+      [req.user.id]
+    );
+    res.json(rows[0] || null);
+  } catch {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // ── GET /api/sessions/:id/live-queue — investor's live queue ──────
 router.get('/:id/live-queue', auth, async (req, res) => {
   if (req.user.role !== 'investor')

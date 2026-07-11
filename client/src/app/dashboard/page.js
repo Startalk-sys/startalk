@@ -678,6 +678,15 @@ export default function DashboardPage() {
     api.get('/reviews/given').then((r) => setGivenCount(r.data.length)).catch(() => {});
   }, [user]);
 
+  const [activePitch, setActivePitch] = useState(null);
+
+  useEffect(() => {
+    if (!user || user.role !== 'startup') return;
+    api.get('/sessions/my-pitch')
+      .then((r) => setActivePitch(r.data))
+      .catch(() => {});
+  }, [user]);
+
   // Re-check verification whenever tab gets focus
   useEffect(() => {
     if (!user || user.role !== 'investor') return;
@@ -737,6 +746,33 @@ export default function DashboardPage() {
               myProfile={myProfile}
               onEdit={() => router.push('/profile')}
             />
+          </div>
+        )}
+
+        {/* ── FOUNDER: active pitch room banner ── */}
+        {activePitch && (
+          <div
+            className="mb-5 p-4 rounded-xl flex items-center justify-between gap-4"
+            style={{ backgroundColor: 'var(--primary)', color: '#fff' }}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <PhoneCall className="w-5 h-5 flex-shrink-0" />
+              <div className="min-w-0">
+                <p className="font-bold text-sm" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+                  You're in a pitch queue
+                </p>
+                <p className="text-xs opacity-80 truncate">
+                  Position #{activePitch.queue_position} · {activePitch.investor_name || 'Investor'}'s session
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => router.push(`/pitch/${activePitch.invite_id}?s=${activePitch.session_id}`)}
+              className="flex-shrink-0 text-sm font-semibold px-4 py-2 rounded-lg flex items-center gap-2"
+              style={{ backgroundColor: '#fff', color: 'var(--primary)' }}
+            >
+              <Video className="w-4 h-4" /> Go to Pitch Room
+            </button>
           </div>
         )}
 
