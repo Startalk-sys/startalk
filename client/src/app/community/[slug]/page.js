@@ -312,9 +312,11 @@ function ChatBubble({ msg, isMe }) {
   return (
     <div className={`flex gap-2 ${isMe?'flex-row-reverse':''}`}>
       {!isMe&&(
-        <div className="avatar w-7 h-7 text-xs font-bold flex items-center justify-center flex-shrink-0 mt-auto"
+        <div className="avatar w-7 h-7 text-xs font-bold flex items-center justify-center flex-shrink-0 mt-auto overflow-hidden"
           style={{backgroundColor:'var(--primary-100)',color:'var(--primary)'}}>
-          {msg.sender_name?.[0]?.toUpperCase()||'?'}
+          {msg.sender_photo
+            ? <img src={msg.sender_photo} alt={msg.sender_name} className="w-full h-full object-cover"/>
+            : msg.sender_name?.[0]?.toUpperCase()||'?'}
         </div>
       )}
       <div className={`max-w-[70%] ${isMe?'items-end':'items-start'} flex flex-col gap-0.5`}>
@@ -428,9 +430,11 @@ function MembersDrawer({ members, onCall, onClose }) {
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
           {filtered.map(m=>(
             <div key={m.user_id} className="flex items-center gap-2 p-2 rounded-xl hover:bg-[var(--surface)] transition-colors">
-              <div className="avatar w-8 h-8 text-xs font-bold flex items-center justify-center flex-shrink-0"
+              <div className="avatar w-8 h-8 text-xs font-bold flex items-center justify-center flex-shrink-0 overflow-hidden"
                 style={{backgroundColor:'var(--primary-100)',color:'var(--primary)'}}>
-                {m.name?.[0]?.toUpperCase()||'?'}
+                {m.photo_url
+                  ? <img src={m.photo_url} alt={m.name} className="w-full h-full object-cover"/>
+                  : m.name?.[0]?.toUpperCase()||'?'}
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-semibold truncate" style={{color:'var(--text-primary)'}}>{m.name||'Unknown'}</p>

@@ -14,6 +14,7 @@ router.get('/', auth, async (req, res) => {
          other.id         AS partner_id,
          other.role       AS partner_role,
          COALESCE(ip.name, sp.name, np.name, other.email) AS partner_name,
+         COALESCE(ip.photo_url, sp.photo_url, np.photo_url) AS partner_photo,
          (SELECT content FROM direct_messages dm
           WHERE dm.conversation_id = dc.id
           ORDER BY dm.created_at DESC LIMIT 1) AS last_message_raw,
@@ -60,7 +61,8 @@ router.get('/:id/messages', auth, async (req, res) => {
     const { rows } = await db.query(
       `SELECT dm.id, dm.conversation_id, dm.sender_id, dm.content,
               dm.read, dm.created_at,
-              COALESCE(ip.name, sp.name, np.name, u.email) AS sender_name
+              COALESCE(ip.name, sp.name, np.name, u.email) AS sender_name,
+              COALESCE(ip.photo_url, sp.photo_url, np.photo_url) AS sender_photo
        FROM direct_messages dm
        JOIN users u ON u.id = dm.sender_id
        LEFT JOIN investor_profiles ip ON ip.user_id = u.id
@@ -103,9 +105,10 @@ router.post('/:id/messages', auth, async (req, res) => {
       [req.params.id, req.user.id, encrypt(content.trim())]
     );
 
-    // Get sender display name
+    // Get sender display name + photo
     const { rows: [sender] } = await db.query(
-      `SELECT COALESCE(ip.name, sp.name, np.name, u.email) AS name
+      `SELECT COALESCE(ip.name, sp.name, np.name, u.email) AS name,
+              COALESCE(ip.photo_url, sp.photo_url, np.photo_url) AS photo_url
        FROM users u
        LEFT JOIN investor_profiles ip ON ip.user_id = u.id
        LEFT JOIN startup_profiles  sp ON sp.user_id = u.id
@@ -114,7 +117,7 @@ router.post('/:id/messages', auth, async (req, res) => {
       [req.user.id]
     );
 
-    const msgWithName = { ...msg, content: content.trim(), sender_name: sender?.name || '' };
+    const msgWithName = { ...msg, content: content.trim(), sender_name: sender?.name || '', sender_photo: sender?.photo_url || null };
 
     // Emit to both participants
     const partnerId = conv.user_a_id === req.user.id ? conv.user_b_id : conv.user_a_id;

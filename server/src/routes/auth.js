@@ -77,4 +77,43 @@ router.get('/me', require('../middleware/auth'), async (req, res) => {
   }
 });
 
+// PUT /api/auth/photo — upload/update profile photo (base64)
+router.put('/photo', require('../middleware/auth'), async (req, res) => {
+  const { photo_url } = req.body;
+  if (!photo_url) return res.status(400).json({ error: 'photo_url required' });
+  // Limit: ~5MB base64 ≈ ~3.75MB image
+  if (photo_url.length > 7 * 1024 * 1024) return res.status(400).json({ error: 'Photo too large (max ~5MB)' });
+
+  const table = req.user.role === 'startup'  ? 'startup_profiles'
+              : req.user.role === 'investor' ? 'investor_profiles'
+              : 'newbie_profiles';
+  try {
+    // upsert — if profile row doesn't exist yet, create minimal row
+    await db.query(
+      `INSERT INTO ${table} (user_id, photo_url) VALUES ($1, $2)
+       ON CONFLICT (user_id) DO UPDATE SET photo_url = $2`,
+      [req.user.id, photo_url]
+    );
+    res.json({ ok: true, photo_url });
+  } catch (err) {
+    console.error('[PHOTO UPLOAD]', err.message);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// GET /api/auth/photo — get my current photo_url
+router.get('/photo', require('../middleware/auth'), async (req, res) => {
+  const table = req.user.role === 'startup'  ? 'startup_profiles'
+              : req.user.role === 'investor' ? 'investor_profiles'
+              : 'newbie_profiles';
+  try {
+    const { rows: [row] } = await db.query(
+      `SELECT photo_url FROM ${table} WHERE user_id = $1`, [req.user.id]
+    );
+    res.json({ photo_url: row?.photo_url || null });
+  } catch {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 module.exports = router;

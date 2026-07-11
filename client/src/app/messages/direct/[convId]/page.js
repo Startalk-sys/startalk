@@ -15,6 +15,7 @@ export default function DirectChatPage() {
   const router = useRouter();
   const [messages, setMessages] = useState([]);
   const [partnerName, setPartnerName] = useState('');
+  const [partnerPhoto, setPartnerPhoto] = useState(null);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const bottomRef = useRef(null);
@@ -29,10 +30,10 @@ export default function DirectChatPage() {
       .then((r) => setMessages(r.data))
       .catch(() => toast.error('Failed to load messages'));
 
-    // Get partner name from conversations list
+    // Get partner info from conversations list
     api.get('/direct').then((r) => {
       const conv = r.data.find((c) => c.id === convId);
-      if (conv) setPartnerName(conv.partner_name);
+      if (conv) { setPartnerName(conv.partner_name); setPartnerPhoto(conv.partner_photo || null); }
     }).catch(() => {});
   }, [user, convId]);
 
@@ -82,10 +83,12 @@ export default function DirectChatPage() {
           <ArrowLeft className="w-4 h-4" />
         </button>
         <div
-          className="avatar w-9 h-9 text-sm font-bold flex items-center justify-center flex-shrink-0"
+          className="avatar w-9 h-9 text-sm font-bold flex items-center justify-center flex-shrink-0 overflow-hidden"
           style={{ backgroundColor: 'var(--primary-100)', color: 'var(--primary)', fontFamily: "'Space Grotesk', sans-serif" }}
         >
-          {partnerName?.[0]?.toUpperCase() || '?'}
+          {partnerPhoto
+            ? <img src={partnerPhoto} alt={partnerName} className="w-full h-full object-cover"/>
+            : partnerName?.[0]?.toUpperCase() || '?'}
         </div>
         <div>
           <p className="font-semibold text-sm" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
@@ -109,7 +112,15 @@ export default function DirectChatPage() {
           {messages.map((m) => {
             const isMe = m.sender_id === user.id;
             return (
-              <div key={m.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
+              <div key={m.id} className={`flex gap-2 ${isMe ? 'flex-row-reverse' : ''}`}>
+                {!isMe && (
+                  <div className="avatar w-7 h-7 text-xs font-bold flex items-center justify-center flex-shrink-0 mt-auto overflow-hidden"
+                    style={{ backgroundColor: 'var(--primary-100)', color: 'var(--primary)' }}>
+                    {m.sender_photo
+                      ? <img src={m.sender_photo} alt={m.sender_name} className="w-full h-full object-cover"/>
+                      : m.sender_name?.[0]?.toUpperCase() || '?'}
+                  </div>
+                )}
                 <div
                   className="max-w-[70%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed"
                   style={{
@@ -119,9 +130,6 @@ export default function DirectChatPage() {
                     borderBottomLeftRadius: !isMe ? '4px' : undefined,
                   }}
                 >
-                  {!isMe && (
-                    <p className="text-[10px] font-semibold mb-1 opacity-70">{m.sender_name}</p>
-                  )}
                   {m.content}
                 </div>
               </div>

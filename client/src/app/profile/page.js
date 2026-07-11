@@ -1,5 +1,5 @@
 ﻿'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import Navbar from '@/components/Navbar';
@@ -9,7 +9,7 @@ import api from '@/lib/api';
 import {
   User, Clock, ShieldX, CheckCircle, ArrowLeft, Edit2,
   Star, Video, GitMerge, Globe, Linkedin,
-  TrendingUp, Lightbulb,
+  TrendingUp, Lightbulb, Camera,
 } from 'lucide-react';
 
 const PHASES = ['Idea', 'Building', 'Ready to Launch', 'Scaling'];
@@ -380,11 +380,59 @@ function NewbieView({ profile }) {
   );
 }
 
+// ── Avatar with upload button ─────────────────────────────────────
+function AvatarUpload({ photoUrl, name, onUploaded }) {
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef(null);
+
+  const pick = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { toast.error('Photo too large (max 5MB)'); return; }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      setUploading(true);
+      try {
+        await api.put('/auth/photo', { photo_url: reader.result });
+        onUploaded(reader.result);
+        toast.success('Photo updated!');
+      } catch (err) {
+        toast.error(err.response?.data?.error || 'Failed to upload photo');
+      } finally { setUploading(false); }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  return (
+    <div className="relative flex-shrink-0 cursor-pointer" onClick={()=>fileRef.current?.click()}>
+      <input type="file" ref={fileRef} className="hidden" accept="image/*" onChange={pick}/>
+      <div className="avatar w-20 h-20 flex items-center justify-center overflow-hidden"
+        style={{ backgroundColor: 'var(--primary-100)', fontFamily:"'Space Grotesk',sans-serif" }}>
+        {photoUrl ? (
+          <img src={photoUrl} alt="profile" className="w-full h-full object-cover"/>
+        ) : (
+          <span className="text-2xl font-bold" style={{ color: 'var(--primary)' }}>
+            {name?.[0]?.toUpperCase() || <User className="w-8 h-8"/>}
+          </span>
+        )}
+      </div>
+      <div className="absolute bottom-0 right-0 w-7 h-7 rounded-full flex items-center justify-center shadow-sm"
+        style={{ backgroundColor: 'var(--primary)', border: '2px solid var(--card)' }}>
+        {uploading
+          ? <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"/>
+          : <Camera className="w-3.5 h-3.5 text-white"/>}
+      </div>
+    </div>
+  );
+}
+
 // ── PAGE ──────────────────────────────────────────────────────────
 export default function ProfilePage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [profile, setProfile]   = useState(null);
+  const [photoUrl, setPhotoUrl] = useState(null);
   const [stats, setStats]       = useState(null);
   const [reviews, setReviews]   = useState([]);
   const [fetching, setFetching] = useState(true);
@@ -408,10 +456,12 @@ export default function ProfilePage() {
       api.get(endpoint).catch(() => ({ data: null })),
       statsEndpoint ? api.get(statsEndpoint).catch(() => ({ data: null })) : Promise.resolve({ data: null }),
       api.get('/reviews/received').catch(() => ({ data: [] })),
-    ]).then(([profileRes, statsRes, reviewsRes]) => {
+      api.get('/auth/photo').catch(() => ({ data: { photo_url: null } })),
+    ]).then(([profileRes, statsRes, reviewsRes, photoRes]) => {
       setProfile(profileRes.data);
       setStats(statsRes.data);
       setReviews(reviewsRes.data || []);
+      setPhotoUrl(photoRes.data?.photo_url || profileRes.data?.photo_url || null);
       if (!profileRes.data) setEditing(true);
     }).finally(() => setFetching(false));
   }, [user]);
@@ -429,10 +479,11 @@ export default function ProfilePage() {
         </button>
 
         <div className="flex items-center gap-4 mb-6">
-          <div className="avatar w-20 h-20 text-2xl font-bold flex items-center justify-center flex-shrink-0"
-            style={{ backgroundColor: 'var(--primary-100)', color: 'var(--primary)', fontFamily: "'Space Grotesk', sans-serif" }}>
-            {profile?.name?.[0]?.toUpperCase() || <User className="w-8 h-8" />}
-          </div>
+          <AvatarUpload
+            photoUrl={photoUrl}
+            name={profile?.name || user?.email}
+            onUploaded={(url) => setPhotoUrl(url)}
+          />
           <div className="flex-1 min-w-0">
             <h1 className="text-xl font-bold truncate" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
               {profile?.name || user.email}

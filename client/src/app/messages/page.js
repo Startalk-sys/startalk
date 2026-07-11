@@ -7,17 +7,19 @@ import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { MessageCircle, ChevronRight } from 'lucide-react';
 
-function ConvRow({ name, sub, unread, onClick }) {
+function ConvRow({ name, sub, unread, photo, onClick }) {
   return (
     <button
       onClick={onClick}
       className="w-full card card-hover text-left flex items-center gap-4 py-4 px-5"
     >
       <div
-        className="avatar w-11 h-11 text-sm font-bold flex items-center justify-center flex-shrink-0"
+        className="avatar w-11 h-11 text-sm font-bold flex items-center justify-center flex-shrink-0 overflow-hidden"
         style={{ backgroundColor: 'var(--primary-100)', color: 'var(--primary)', fontFamily: "'Space Grotesk', sans-serif" }}
       >
-        {name?.[0]?.toUpperCase()}
+        {photo
+          ? <img src={photo} alt={name} className="w-full h-full object-cover"/>
+          : name?.[0]?.toUpperCase()}
       </div>
       <div className="flex-1 min-w-0">
         <p className="font-semibold text-sm truncate" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
@@ -95,6 +97,7 @@ export default function MessagesPage() {
                 name={c.partner_name}
                 sub={c.last_message || `${c.partner_role} · Connection`}
                 unread={c.unread_count}
+                photo={c.partner_photo}
                 onClick={() => router.push(`/messages/direct/${c.id}`)}
               />
             ))}

@@ -129,6 +129,7 @@ router.get('/:slug/members', auth, requireMember, async (req, res) => {
          u.id AS user_id, u.role,
          COALESCE(ip.name, sp.name, np.name) AS name,
          COALESCE(ip.firm, sp.industry, np.skills) AS detail,
+         COALESCE(ip.photo_url, sp.photo_url, np.photo_url) AS photo_url,
          cm.is_home, cm.joined_at,
          hm.community AS home_community
        FROM community_memberships cm
@@ -161,6 +162,7 @@ router.get('/:slug/chat', auth, requireMember, async (req, res) => {
          u.id AS sender_id, u.role,
          COALESCE(ip.name, sp.name, np.name) AS sender_name,
          COALESCE(ip.firm, sp.industry, np.skills) AS sender_detail,
+         COALESCE(ip.photo_url, sp.photo_url, np.photo_url) AS sender_photo,
          hm.community AS home_community
        FROM community_chat_messages m
        JOIN users u ON u.id = m.sender_id
@@ -205,7 +207,15 @@ router.post('/:slug/chat', auth, requireMember, async (req, res) => {
        LEFT JOIN community_memberships hm ON hm.user_id=u.id AND hm.is_home=TRUE
        WHERE u.id=$1`, [req.user.id]
     );
-    const full = { ...msg, sender_id: req.user.id, media_url: msg.media_url, ...u };
+    const { rows: [photo] } = await db.query(
+      `SELECT COALESCE(ip.photo_url, sp.photo_url, np.photo_url) AS sender_photo
+       FROM users u
+       LEFT JOIN investor_profiles ip ON ip.user_id=u.id
+       LEFT JOIN startup_profiles  sp ON sp.user_id=u.id
+       LEFT JOIN newbie_profiles   np ON np.user_id=u.id
+       WHERE u.id=$1`, [req.user.id]
+    );
+    const full = { ...msg, sender_id: req.user.id, media_url: msg.media_url, sender_photo: photo?.sender_photo || null, ...u };
     getIO().to(`community:${slug}`).emit('community:message', { community: slug, message: full });
     res.status(201).json(full);
   } catch (err) {
@@ -548,6 +558,7 @@ router.get('/groups/:id/chat', auth, async (req, res) => {
       `SELECT m.id, m.content, m.media_url, m.created_at,
          u.id AS sender_id,
          COALESCE(ip.name,sp.name,np.name) AS sender_name,
+         COALESCE(ip.photo_url,sp.photo_url,np.photo_url) AS sender_photo,
          hm.community AS home_community
        FROM community_chat_messages m
        JOIN users u ON u.id=m.sender_id
@@ -585,7 +596,15 @@ router.post('/groups/:id/chat', auth, async (req, res) => {
       `SELECT community AS home_community FROM community_memberships WHERE user_id=$1 AND is_home=TRUE`,
       [req.user.id]
     );
-    const full = { ...msg, sender_id: req.user.id, sender_name: name, media_url: msg.media_url, ...hm };
+    const { rows: [ph] } = await db.query(
+      `SELECT COALESCE(ip.photo_url,sp.photo_url,np.photo_url) AS sender_photo
+       FROM users u
+       LEFT JOIN investor_profiles ip ON ip.user_id=u.id
+       LEFT JOIN startup_profiles  sp ON sp.user_id=u.id
+       LEFT JOIN newbie_profiles   np ON np.user_id=u.id
+       WHERE u.id=$1`, [req.user.id]
+    );
+    const full = { ...msg, sender_id: req.user.id, sender_name: name, media_url: msg.media_url, sender_photo: ph?.sender_photo || null, ...hm };
     getIO().to(`group:${req.params.id}`).emit('community:message', { group_id: req.params.id, message: full });
     res.status(201).json(full);
   } catch (err) {
