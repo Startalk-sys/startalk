@@ -4,7 +4,7 @@
 const https = require('https');
 
 const PITCH_DURATION_SECS = 120;
-const BUFFER_SECS         = 600; // 10 min buffer for joining/setup
+const BUFFER_SECS         = 3600; // 1 hour buffer for joining/setup
 const ROOM_LIFETIME_SECS  = PITCH_DURATION_SECS + BUFFER_SECS;
 
 function request(method, path, body) {

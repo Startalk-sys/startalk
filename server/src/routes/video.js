@@ -44,19 +44,27 @@ router.post('/room', auth, async (req, res) => {
     );
     if (!invite) return res.status(404).json({ error: 'Invite not found or founder has not accepted' });
 
-    // If already has a room (re-join), return existing
+    // If already has a room (re-join), verify it still exists on Daily.co
     if (invite.video_room_url && invite.video_room_name) {
-      const investorToken = await createToken(
-        invite.video_room_name,
-        `Investor: ${session.investor_name || 'Investor'}`,
-        true
-      );
-      return res.json({
-        room_url:   invite.video_room_url,
-        room_name:  invite.video_room_name,
-        token:      investorToken,
-        duration_seconds: PITCH_DURATION_SECS,
-      });
+      try {
+        const investorToken = await createToken(
+          invite.video_room_name,
+          `${session.investor_name || 'Investor'}`,
+          true
+        );
+        return res.json({
+          room_url:        invite.video_room_url,
+          room_name:       invite.video_room_name,
+          token:           investorToken,
+          duration_seconds: PITCH_DURATION_SECS,
+        });
+      } catch {
+        // Token creation failed — room likely expired, fall through to create a new one
+        await db.query(
+          `UPDATE session_invites SET video_room_name=NULL, video_room_url=NULL WHERE id=$1`,
+          [invite_id]
+        );
+      }
     }
 
     // Create Daily.co room — name must be unique + URL-safe
