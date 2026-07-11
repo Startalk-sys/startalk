@@ -18,7 +18,6 @@ const communityRoutes     = require('./src/routes/community');
 const newbieRoutes        = require('./src/routes/newbies');
 const directRoutes        = require('./src/routes/direct');
 const waitlistRoutes      = require('./src/routes/waitlist');
-const tempVerifyRoutes    = require('./src/routes/tempVerify');
 const initSocket          = require('./src/socket');
 
 const app        = express();
@@ -65,7 +64,6 @@ app.use('/api/community',     communityRoutes);
 app.use('/api/newbies',       newbieRoutes);
 app.use('/api/direct',        directRoutes);
 app.use('/api/waitlist',      waitlistRoutes);
-app.use('/api/temp-verify',  tempVerifyRoutes);
 
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 
