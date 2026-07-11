@@ -115,7 +115,17 @@ export default function VideoRoom({
       <div className="card flex flex-col items-center justify-center py-16 text-center">
         <Video className="w-10 h-10 mb-3 opacity-40" style={{ color: 'var(--text-muted)' }} />
         <p className="font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>Video error</p>
-        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>{error}</p>
+        <p className="text-sm mb-4" style={{ color: 'var(--text-muted)' }}>{error}</p>
+        {roomUrl && (
+          <a
+            href={roomUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="btn-primary px-5 py-2.5 rounded-lg text-sm flex items-center gap-2"
+          >
+            <Video className="w-4 h-4" /> Open in Daily.co
+          </a>
+        )}
       </div>
     );
   }
