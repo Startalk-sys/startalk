@@ -162,6 +162,16 @@ export default function SessionQueuePage() {
     try {
       const { data: res } = await api.get(`/sessions/${sessionId}/live-queue`);
       setData(res);
+
+      // Auto-restore active call if a pitch is already in progress
+      const live = (res.queue || []).find(f => f.video_started_at && !f.video_ended_at);
+      if (live) {
+        setActiveCall(prev => {
+          if (prev) return prev;
+          // Trigger async token refresh — can't await inside setActiveCall
+          return { invite_id: live.invite_id, room_url: null, token: null, room_name: live.video_room_name, founder_name: live.name, _needsToken: true };
+        });
+      }
     } catch {
       toast.error('Failed to load session queue');
     } finally {
@@ -170,6 +180,22 @@ export default function SessionQueuePage() {
   }, [sessionId]);
 
   useEffect(() => { if (user) fetchQueue(); }, [user, fetchQueue]);
+
+  // Fetch fresh token when restoring an in-progress call
+  useEffect(() => {
+    if (!activeCall?._needsToken) return;
+    api.post('/video/room', { session_id: sessionId, invite_id: activeCall.invite_id })
+      .then(({ data: room }) => {
+        setActiveCall({
+          invite_id:    activeCall.invite_id,
+          room_url:     room.room_url,
+          token:        room.token,
+          room_name:    room.room_name,
+          founder_name: activeCall.founder_name,
+        });
+      })
+      .catch(() => toast.error('Could not rejoin video room'));
+  }, [activeCall, sessionId]);
 
   useEffect(() => {
     if (!socket) return;

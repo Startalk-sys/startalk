@@ -384,6 +384,7 @@ async function getLiveQueue(sessionId) {
        si.video_ended_at,
        si.investor_decision,
        si.video_room_name,
+       si.video_room_url,
        sp.name,
        sp.one_line_description,
        sp.industry,
