@@ -43,6 +43,19 @@ function PitchPageInner() {
 
   useEffect(() => { if (user && sessionId) fetchQueue(); }, [user, sessionId, fetchQueue]);
 
+  // Auto-start video if it's already our turn (missed the socket event)
+  useEffect(() => {
+    if (phase !== 'waiting') return;
+    if (!queueView?.in_meeting?.is_you) return;
+    if (!sessionId) return;
+    api.get(`/sessions/${sessionId}/invites/${inviteId}/room`)
+      .then(({ data }) => {
+        setVideoData({ room_url: data.room_url, token: data.token, investor_name: data.investor_name });
+        setPhase('live');
+      })
+      .catch(() => {}); // not ready yet, socket will fire when ready
+  }, [queueView, phase, sessionId, inviteId]);
+
   // ── Socket listeners ────────────────────────────────────────────
   useEffect(() => {
     if (!socket) return;

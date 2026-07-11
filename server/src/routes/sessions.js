@@ -268,6 +268,35 @@ router.get('/:id/founder-view', founderAuth, async (req, res) => {
   }
 });
 
+// ── GET /api/sessions/:id/invites/:inviteId/room — founder gets video token ──
+router.get('/:id/invites/:inviteId/room', auth, async (req, res) => {
+  if (req.user.role !== 'startup')
+    return res.status(403).json({ error: 'Founders only' });
+  try {
+    const { rows: [invite] } = await db.query(
+      `SELECT si.video_room_name, si.video_room_url, si.video_started_at, si.video_ended_at,
+              ip.name AS investor_name
+       FROM session_invites si
+       JOIN sessions s ON si.session_id = s.id
+       JOIN investor_profiles ip ON s.investor_id = ip.id
+       WHERE si.id = $1 AND si.session_id = $2 AND si.founder_user_id = $3`,
+      [req.params.inviteId, req.params.id, req.user.id]
+    );
+    if (!invite) return res.status(404).json({ error: 'Invite not found' });
+    if (!invite.video_room_name) return res.status(404).json({ error: 'Room not started yet' });
+    if (invite.video_ended_at) return res.status(410).json({ error: 'Call has ended' });
+
+    const { createToken } = require('../lib/daily');
+    const sp = await db.query(`SELECT name FROM startup_profiles WHERE user_id=$1`, [req.user.id]);
+    const founderName = sp.rows[0]?.name || 'Founder';
+    const token = await createToken(invite.video_room_name, founderName, false);
+
+    res.json({ room_url: invite.video_room_url, token, investor_name: invite.investor_name });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ── PATCH /api/sessions/:id/cancel ────────────────────────────────
 router.patch('/:id/cancel', auth, async (req, res) => {
   const { getIO } = require('../socket');
