@@ -11,7 +11,7 @@ import toast from 'react-hot-toast';
 import {
   LayoutDashboard, GitMerge, MessageCircle, User,
   LogOut, Sun, Moon, Rocket, Bell, X, Video, Users,
-  TrendingUp, Lightbulb, UserCheck, UserX,
+  TrendingUp, Lightbulb, UserCheck, UserX, Mail, Send,
 } from 'lucide-react';
 
 const baseNavLinks = [
@@ -164,6 +164,122 @@ function NotificationPanel({ onClose, isMobile }) {
   );
 }
 
+// ── Contact Us Modal ─────────────────────────────────────────────
+function ContactModal({ user, onClose }) {
+  const [form, setForm] = useState({
+    username: user?.email?.split('@')[0] || '',
+    gmail: '',
+    complaint: '',
+  });
+  const [submitting, setSubmitting] = useState(false);
+
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!form.gmail.trim() || !form.complaint.trim()) {
+      toast.error('Gmail and complaint are required');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await api.post('/contact', form);
+      toast.success('Message sent! We will get back to you soon.');
+      onClose();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to send');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[300] flex items-center justify-center p-4"
+      style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="w-full max-w-md rounded-2xl p-6 shadow-modal" style={{ backgroundColor: 'var(--card)' }}>
+        <div className="flex items-center justify-between mb-5">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'var(--primary-100)' }}>
+              <Mail className="w-4 h-4" style={{ color: 'var(--primary)' }} />
+            </div>
+            <h2 className="text-base font-bold" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
+              Contact Us
+            </h2>
+          </div>
+          <button onClick={onClose} className="btn-ghost p-1.5 rounded-full">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <form onSubmit={submit} className="space-y-4">
+          <div>
+            <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--text-primary)', fontFamily: "'DM Sans', sans-serif" }}>
+              Your Username
+            </label>
+            <input
+              className="input w-full"
+              placeholder="Your name or username"
+              value={form.username}
+              onChange={set('username')}
+              maxLength={100}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--text-primary)', fontFamily: "'DM Sans', sans-serif" }}>
+              Gmail Address *
+            </label>
+            <input
+              type="email"
+              className="input w-full"
+              placeholder="yourname@gmail.com"
+              value={form.gmail}
+              onChange={set('gmail')}
+              required
+            />
+            <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
+              We will reply to this address.
+            </p>
+          </div>
+          <div>
+            <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--text-primary)', fontFamily: "'DM Sans', sans-serif" }}>
+              Your Complaint / Message *
+            </label>
+            <textarea
+              className="input w-full resize-none"
+              style={{ height: '120px' }}
+              placeholder="Describe your issue, feedback, or complaint in detail…"
+              value={form.complaint}
+              onChange={set('complaint')}
+              maxLength={2000}
+              required
+            />
+            <p className="text-xs text-right mt-0.5" style={{ color: 'var(--text-muted)' }}>
+              {form.complaint.length}/2000
+            </p>
+          </div>
+          <div className="flex gap-3 pt-1">
+            <button type="button" onClick={onClose} className="btn-secondary flex-1 py-2.5 rounded-lg">
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="btn-primary flex-1 py-2.5 rounded-lg flex items-center justify-center gap-2"
+            >
+              {submitting
+                ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                : <Send className="w-4 h-4" />}
+              Send
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 export default function Navbar() {
   const { user, logout } = useAuth();
   const { theme, toggle } = useTheme();
@@ -172,6 +288,7 @@ export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const [showNotifs, setShowNotifs] = useState(false);
+  const [showContact, setShowContact] = useState(false);
 
   const navLinks = user?.role === 'newbie' ? newbieNavLinks : baseNavLinks;
 
@@ -228,6 +345,8 @@ export default function Navbar() {
 
   return (
     <>
+      {showContact && <ContactModal user={user} onClose={() => setShowContact(false)} />}
+
       {/* ── Desktop: fixed left sidebar ── */}
       <aside
         className="hidden md:flex fixed top-0 left-0 h-full w-[245px] flex-col z-50 border-r"
@@ -296,6 +415,11 @@ export default function Navbar() {
             <span style={{ fontFamily: "'DM Sans', sans-serif" }}>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
           </button>
 
+          <button onClick={() => setShowContact(true)} className="nav-item">
+            <Mail className="w-5 h-5" />
+            <span style={{ fontFamily: "'DM Sans', sans-serif" }}>Contact Us</span>
+          </button>
+
           <button onClick={handleLogout} className="nav-item">
             <LogOut className="w-5 h-5" />
             <span style={{ fontFamily: "'DM Sans', sans-serif" }}>Log out</span>
@@ -343,6 +467,11 @@ export default function Navbar() {
             : <Moon className="w-5 h-5" style={{ color: 'var(--text-muted)' }} />
           }
           <span className="text-[10px] font-medium" style={{ color: 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>Theme</span>
+        </button>
+
+        <button onClick={() => setShowContact(true)} className="flex flex-col items-center gap-0.5 px-3 py-1">
+          <Mail className="w-5 h-5" style={{ color: 'var(--text-muted)' }} />
+          <span className="text-[10px] font-medium" style={{ color: 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>Contact</span>
         </button>
 
         <button onClick={handleLogout} className="flex flex-col items-center gap-0.5 px-3 py-1">
