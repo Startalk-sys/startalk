@@ -157,7 +157,7 @@ router.get('/:slug/chat', auth, requireMember, async (req, res) => {
   try {
     const { rows } = await db.query(
       `SELECT
-         m.id, m.content, m.created_at,
+         m.id, m.content, m.media_url, m.created_at,
          u.id AS sender_id, u.role,
          COALESCE(ip.name, sp.name, np.name) AS sender_name,
          COALESCE(ip.firm, sp.industry, np.skills) AS sender_detail,
@@ -183,14 +183,14 @@ router.get('/:slug/chat', auth, requireMember, async (req, res) => {
 // POST /api/community/:slug/chat
 router.post('/:slug/chat', auth, requireMember, async (req, res) => {
   const { slug } = req.params;
-  const { content } = req.body;
-  if (!content?.trim()) return res.status(400).json({ error: 'content required' });
-  if (content.length > 1000) return res.status(400).json({ error: 'Message too long' });
+  const { content, media_url } = req.body;
+  if (!content?.trim() && !media_url) return res.status(400).json({ error: 'content or media required' });
+  if (content && content.length > 1000) return res.status(400).json({ error: 'Message too long' });
   try {
     const { rows: [msg] } = await db.query(
-      `INSERT INTO community_chat_messages (community, sender_id, content)
-       VALUES ($1,$2,$3) RETURNING id, content, created_at`,
-      [slug, req.user.id, content.trim()]
+      `INSERT INTO community_chat_messages (community, sender_id, content, media_url)
+       VALUES ($1,$2,$3,$4) RETURNING id, content, media_url, created_at`,
+      [slug, req.user.id, content?.trim() || '', media_url || null]
     );
     // get sender meta for broadcast
     const { rows: [u] } = await db.query(
@@ -205,7 +205,7 @@ router.post('/:slug/chat', auth, requireMember, async (req, res) => {
        LEFT JOIN community_memberships hm ON hm.user_id=u.id AND hm.is_home=TRUE
        WHERE u.id=$1`, [req.user.id]
     );
-    const full = { ...msg, sender_id: req.user.id, ...u };
+    const full = { ...msg, sender_id: req.user.id, media_url: msg.media_url, ...u };
     getIO().to(`community:${slug}`).emit('community:message', { community: slug, message: full });
     res.status(201).json(full);
   } catch (err) {
@@ -545,7 +545,7 @@ router.get('/groups/:id/chat', auth, async (req, res) => {
     );
     if (!me) return res.status(403).json({ error: 'Not a member' });
     const { rows } = await db.query(
-      `SELECT m.id, m.content, m.created_at,
+      `SELECT m.id, m.content, m.media_url, m.created_at,
          u.id AS sender_id,
          COALESCE(ip.name,sp.name,np.name) AS sender_name,
          hm.community AS home_community
@@ -567,8 +567,8 @@ router.get('/groups/:id/chat', auth, async (req, res) => {
 
 // POST /api/community/groups/:id/chat
 router.post('/groups/:id/chat', auth, async (req, res) => {
-  const { content } = req.body;
-  if (!content?.trim()) return res.status(400).json({ error: 'content required' });
+  const { content, media_url } = req.body;
+  if (!content?.trim() && !media_url) return res.status(400).json({ error: 'content or media required' });
   try {
     const { rows: [me] } = await db.query(
       `SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2`,
@@ -576,16 +576,16 @@ router.post('/groups/:id/chat', auth, async (req, res) => {
     );
     if (!me) return res.status(403).json({ error: 'Not a member' });
     const { rows: [msg] } = await db.query(
-      `INSERT INTO community_chat_messages (group_id, sender_id, content)
-       VALUES ($1,$2,$3) RETURNING id, content, created_at`,
-      [req.params.id, req.user.id, content.trim()]
+      `INSERT INTO community_chat_messages (group_id, sender_id, content, media_url)
+       VALUES ($1,$2,$3,$4) RETURNING id, content, media_url, created_at`,
+      [req.params.id, req.user.id, content?.trim() || '', media_url || null]
     );
     const name = await senderName(req.user.id);
     const { rows: [hm] } = await db.query(
       `SELECT community AS home_community FROM community_memberships WHERE user_id=$1 AND is_home=TRUE`,
       [req.user.id]
     );
-    const full = { ...msg, sender_id: req.user.id, sender_name: name, ...hm };
+    const full = { ...msg, sender_id: req.user.id, sender_name: name, media_url: msg.media_url, ...hm };
     getIO().to(`group:${req.params.id}`).emit('community:message', { group_id: req.params.id, message: full });
     res.status(201).json(full);
   } catch (err) {

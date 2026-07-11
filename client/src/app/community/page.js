@@ -5,7 +5,7 @@ import Navbar from '@/components/Navbar';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
-import { Users, MessageCircle, TrendingUp, Sparkles, Rocket, Lock, ArrowRight, Check } from 'lucide-react';
+import { Users, MessageCircle, TrendingUp, Sparkles, Rocket, ArrowRight, Check, Plus, X } from 'lucide-react';
 
 const COMMUNITIES = [
   {
@@ -37,12 +37,64 @@ const COMMUNITIES = [
   },
 ];
 
+// ── Create Group Modal ────────────────────────────────────────────
+function CreateGroupModal({ onClose, onCreated }) {
+  const [name, setName]         = useState('');
+  const [desc, setDesc]         = useState('');
+  const [creating, setCreating] = useState(false);
+
+  const submit = async () => {
+    if (!name.trim()) { toast.error('Group name required'); return; }
+    setCreating(true);
+    try {
+      const { data } = await api.post('/community/groups/create', { name: name.trim(), description: desc.trim(), invite_user_ids: [] });
+      toast.success('Group created!');
+      onCreated(data);
+      onClose();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to create group');
+    } finally { setCreating(false); }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{backgroundColor:'rgba(0,0,0,0.6)'}}
+      onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div className="w-full max-w-sm rounded-2xl p-5 shadow-modal" style={{backgroundColor:'var(--card)'}}>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-base font-bold" style={{fontFamily:"'Space Grotesk',sans-serif",color:'var(--text-primary)'}}>
+            Create Private Group
+          </h2>
+          <button onClick={onClose} className="btn-ghost p-1.5 rounded-full"><X className="w-4 h-4"/></button>
+        </div>
+        <div className="space-y-3 mb-4">
+          <input className="input w-full" placeholder="Group name *" maxLength={100}
+            value={name} onChange={e=>setName(e.target.value)} />
+          <textarea className="input w-full resize-none" rows={3} placeholder="Description (optional)"
+            value={desc} onChange={e=>setDesc(e.target.value)} />
+          <p className="text-xs" style={{color:'var(--text-muted)'}}>
+            You can add members after creating the group.
+          </p>
+        </div>
+        <div className="flex gap-3">
+          <button onClick={onClose} className="btn-secondary flex-1 py-2.5 rounded-lg">Cancel</button>
+          <button onClick={submit} disabled={!name.trim()||creating}
+            className="btn-primary flex-1 py-2.5 rounded-lg">
+            {creating?'Creating…':'Create Group'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function CommunityLandingPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [memberships, setMemberships] = useState([]);
   const [joining, setJoining]         = useState(null);
   const [counts, setCounts]           = useState({});
+  const [showCreateGroup, setShowCreateGroup] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) router.push('/login');
@@ -83,6 +135,12 @@ export default function CommunityLandingPage() {
   return (
     <div className="page-shell">
       <Navbar />
+      {showCreateGroup && (
+        <CreateGroupModal
+          onClose={()=>setShowCreateGroup(false)}
+          onCreated={()=>{}}
+        />
+      )}
       <main className="max-w-2xl mx-auto px-4 py-8">
         <div className="mb-8">
           <h1 className="text-2xl font-bold mb-1"
@@ -155,6 +213,28 @@ export default function CommunityLandingPage() {
               </div>
             );
           })}
+        </div>
+
+        {/* Create Group section */}
+        <div className="mt-6 card p-5">
+          <div className="flex items-center gap-3 mb-1">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+              style={{backgroundColor:'var(--primary-100)'}}>
+              <MessageCircle className="w-5 h-5" style={{color:'var(--primary)'}}/>
+            </div>
+            <div>
+              <h2 className="text-base font-bold" style={{fontFamily:"'Space Grotesk',sans-serif",color:'var(--text-primary)'}}>
+                Private Groups
+              </h2>
+              <p className="text-xs" style={{color:'var(--text-secondary)'}}>
+                Create a private group to chat with specific people across communities.
+              </p>
+            </div>
+          </div>
+          <button onClick={()=>setShowCreateGroup(true)}
+            className="mt-3 btn-primary px-4 py-2 rounded-lg text-sm flex items-center gap-1.5 w-full justify-center">
+            <Plus className="w-4 h-4"/> Create Group
+          </button>
         </div>
       </main>
     </div>
