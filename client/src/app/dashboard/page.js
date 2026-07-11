@@ -10,7 +10,8 @@ import {
   Search, Briefcase, DollarSign, Heart, Video, X,
   ShieldCheck, ChevronRight, Clock, Edit2, CheckCircle,
   User, AlertCircle, ShieldX, Bell, Star, MessageSquare, Users,
-  Send, TrendingUp, Lightbulb, PhoneCall,
+  Send, TrendingUp, Lightbulb, PhoneCall, Handshake, Phone,
+  CheckCircle2, XCircle,
 } from 'lucide-react';
 import { useNotifications } from '@/context/NotificationsContext';
 
@@ -629,6 +630,358 @@ function NewbieDiscoverView() {
   );
 }
 
+// ── Send Investor Request Modal ──────────────────────────────────
+const FUNDING_STAGES = ['Idea', 'Building', 'Ready to Launch', 'Scaling'];
+
+function SendRequestModal({ investor, onClose, onSent }) {
+  const [form, setForm] = useState({ startup_name: '', why: '', funding_stage: '', ask_amount: '' });
+  const [sending, setSending] = useState(false);
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!form.startup_name.trim() || !form.why.trim()) {
+      toast.error('Startup name and description are required');
+      return;
+    }
+    setSending(true);
+    try {
+      await api.post('/connect-requests', {
+        investor_user_id: investor.user_id,
+        startup_name:  form.startup_name.trim(),
+        why:           form.why.trim(),
+        funding_stage: form.funding_stage || null,
+        ask_amount:    form.ask_amount.trim() || null,
+      });
+      toast.success('Request sent! You\'ll be notified when they respond.');
+      onSent(investor.user_id);
+      onClose();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to send request');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[200] flex items-center justify-center p-4"
+      style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="w-full max-w-md rounded-2xl p-6 shadow-modal" style={{ backgroundColor: 'var(--card)' }}>
+        <div className="flex items-center justify-between mb-5">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'var(--primary-100)' }}>
+              <Handshake className="w-4 h-4" style={{ color: 'var(--primary)' }} />
+            </div>
+            <div>
+              <h2 className="text-base font-bold leading-tight" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
+                Connect with {investor.name}
+              </h2>
+              {investor.firm && <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{investor.firm}</p>}
+            </div>
+          </div>
+          <button onClick={onClose} className="btn-ghost p-1.5 rounded-full"><X className="w-4 h-4" /></button>
+        </div>
+
+        <form onSubmit={submit} className="space-y-4">
+          <div>
+            <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--text-primary)', fontFamily: "'DM Sans', sans-serif" }}>
+              Startup Name *
+            </label>
+            <input className="input w-full" placeholder="e.g. Acme AI" value={form.startup_name} onChange={set('startup_name')} maxLength={200} />
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--text-primary)', fontFamily: "'DM Sans', sans-serif" }}>
+              Why do you want to connect? *
+            </label>
+            <textarea
+              className="input w-full resize-none"
+              style={{ height: '110px' }}
+              placeholder="Tell the investor about your startup and why you want to connect with them specifically…"
+              value={form.why}
+              onChange={set('why')}
+              maxLength={1000}
+            />
+            <p className="text-xs text-right mt-0.5" style={{ color: 'var(--text-muted)' }}>{form.why.length}/1000</p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--text-primary)', fontFamily: "'DM Sans', sans-serif" }}>
+                Stage
+              </label>
+              <select className="input w-full" value={form.funding_stage} onChange={set('funding_stage')}>
+                <option value="">Select…</option>
+                {FUNDING_STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold mb-1" style={{ color: 'var(--text-primary)', fontFamily: "'DM Sans', sans-serif" }}>
+                Ask Amount
+              </label>
+              <input className="input w-full" placeholder="e.g. $50,000" value={form.ask_amount} onChange={set('ask_amount')} maxLength={100} />
+            </div>
+          </div>
+
+          <div className="flex gap-3 pt-1">
+            <button type="button" onClick={onClose} className="btn-secondary flex-1 py-2.5 rounded-lg">Cancel</button>
+            <button type="submit" disabled={sending} className="btn-primary flex-1 py-2.5 rounded-lg flex items-center justify-center gap-2">
+              {sending ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <Send className="w-4 h-4" />}
+              Send Request
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ── Meet Investor Section (startup + newbie on discover) ─────────
+function MeetInvestorSection() {
+  const [investors, setInvestors] = useState([]);
+  const [fetching, setFetching] = useState(true);
+  const [search, setSearch] = useState('');
+  const [target, setTarget] = useState(null);
+  const [sentIds, setSentIds] = useState(new Set());
+  const [sentStatuses, setSentStatuses] = useState({});
+
+  useEffect(() => {
+    api.get('/investors').then((r) => setInvestors(r.data)).catch(() => {}).finally(() => setFetching(false));
+    api.get('/connect-requests/sent').then((r) => {
+      const ids = new Set(r.data.map((c) => c.investor_id));
+      const statuses = {};
+      r.data.forEach((c) => { statuses[c.investor_id] = c.status; });
+      setSentIds(ids);
+      setSentStatuses(statuses);
+    }).catch(() => {});
+  }, []);
+
+  const filtered = investors.filter((i) => {
+    const q = search.toLowerCase();
+    return i.name?.toLowerCase().includes(q) || i.firm?.toLowerCase().includes(q);
+  });
+
+  const statusLabel = (investorUserId) => {
+    const s = sentStatuses[investorUserId];
+    if (s === 'accepted') return { label: 'Accepted ✓', color: '#16a34a' };
+    if (s === 'declined') return { label: 'Declined', color: 'var(--text-muted)' };
+    if (s === 'pending')  return { label: 'Request Sent', color: 'var(--primary)' };
+    return null;
+  };
+
+  return (
+    <div className="mb-8">
+      {target && (
+        <SendRequestModal
+          investor={target}
+          onClose={() => setTarget(null)}
+          onSent={(investorUserId) => {
+            setSentIds((p) => new Set([...p, investorUserId]));
+            setSentStatuses((p) => ({ ...p, [investorUserId]: 'pending' }));
+          }}
+        />
+      )}
+
+      <div className="flex items-center gap-3 mb-4">
+        <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'var(--primary-100)' }}>
+          <Handshake className="w-4 h-4" style={{ color: 'var(--primary)' }} />
+        </div>
+        <div>
+          <h2 className="text-lg font-bold" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
+            Meet an Investor
+          </h2>
+          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            Send a direct request — if they accept, you can chat &amp; call
+          </p>
+        </div>
+      </div>
+
+      <div className="relative mb-4">
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'var(--text-muted)' }} />
+        <input
+          className="input pl-10 rounded-full"
+          placeholder="Search investors…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          style={{ backgroundColor: 'var(--surface)' }}
+        />
+      </div>
+
+      {fetching ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {Array.from({ length: 3 }).map((_, i) => <div key={i} className="skeleton h-44 rounded-xl" />)}
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="text-center py-10 text-sm" style={{ color: 'var(--text-muted)' }}>No verified investors found.</div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filtered.map((inv) => {
+            const st = statusLabel(inv.user_id);
+            const alreadySent = sentIds.has(inv.user_id);
+            return (
+              <div key={inv.id} className="card flex flex-col gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="avatar w-11 h-11 text-base font-bold flex items-center justify-center flex-shrink-0"
+                    style={{ backgroundColor: 'var(--primary-100)', color: 'var(--primary)', fontFamily: "'Space Grotesk', sans-serif" }}>
+                    {inv.photo_url
+                      ? <img src={inv.photo_url} alt={inv.name} className="w-full h-full object-cover rounded-full" />
+                      : inv.name?.[0]?.toUpperCase() || <User className="w-5 h-5" />}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <h3 className="font-bold text-sm truncate" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
+                        {inv.name || 'Unnamed'}
+                      </h3>
+                      <VerifiedBadge size="sm" />
+                    </div>
+                    <p className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>{inv.firm || '—'}</p>
+                  </div>
+                </div>
+
+                {inv.investment_background && (
+                  <p className="text-xs leading-relaxed line-clamp-2 flex-1" style={{ color: 'var(--text-secondary)' }}>
+                    {inv.investment_background}
+                  </p>
+                )}
+
+                {inv.focus_industries && (
+                  <div className="flex flex-wrap gap-1">
+                    {(Array.isArray(inv.focus_industries) ? inv.focus_industries : (inv.focus_industries || '').split(',')).slice(0, 3).map((f) => f.trim()).filter(Boolean).map((f) => (
+                      <span key={f} className="badge badge-secondary text-xs">{f}</span>
+                    ))}
+                  </div>
+                )}
+
+                {st ? (
+                  <div className="w-full py-2 text-center text-sm font-semibold rounded-lg" style={{ backgroundColor: 'var(--surface)', color: st.color }}>
+                    {st.label}
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setTarget(inv)}
+                    className="btn-primary w-full py-2 text-sm rounded-lg flex items-center justify-center gap-2"
+                  >
+                    <Send className="w-3.5 h-3.5" /> Send Request
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Incoming Connect Requests (investor discover) ─────────────────
+function IncomingRequestsSection() {
+  const router = useRouter();
+  const [requests, setRequests] = useState([]);
+  const [fetching, setFetching] = useState(true);
+  const [acting, setActing] = useState({});
+
+  const load = () => {
+    api.get('/connect-requests/incoming').then((r) => setRequests(r.data)).catch(() => {}).finally(() => setFetching(false));
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const handle = async (id, action) => {
+    setActing((p) => ({ ...p, [id]: action }));
+    try {
+      const { data } = await api.post(`/connect-requests/${id}/${action}`);
+      if (action === 'accept' && data.conversation_id) {
+        toast.success('Request accepted! Opening chat…');
+        router.push(`/messages/direct/${data.conversation_id}`);
+      } else {
+        toast('Request declined.');
+      }
+      setRequests((p) => p.filter((r) => r.id !== id));
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed');
+    } finally {
+      setActing((p) => ({ ...p, [id]: null }));
+    }
+  };
+
+  if (!fetching && requests.length === 0) return null;
+
+  return (
+    <div className="mb-8">
+      <div className="flex items-center gap-2 mb-4">
+        <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'var(--primary-100)' }}>
+          <Handshake className="w-4 h-4" style={{ color: 'var(--primary)' }} />
+        </div>
+        <div>
+          <h2 className="text-lg font-bold" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
+            Connect Requests
+          </h2>
+          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Founders and builders who want to connect with you</p>
+        </div>
+        {requests.length > 0 && (
+          <span className="ml-auto px-2 py-0.5 rounded-full text-xs font-bold" style={{ backgroundColor: 'var(--primary)', color: '#fff' }}>
+            {requests.length}
+          </span>
+        )}
+      </div>
+
+      {fetching ? (
+        <div className="space-y-3">{Array.from({ length: 2 }).map((_, i) => <div key={i} className="skeleton h-28 rounded-xl" />)}</div>
+      ) : (
+        <div className="space-y-3">
+          {requests.map((r) => (
+            <div key={r.id} className="card p-4">
+              <div className="flex items-start gap-3 mb-3">
+                <div className="avatar w-10 h-10 text-sm font-bold flex items-center justify-center flex-shrink-0"
+                  style={{ backgroundColor: 'var(--primary-100)', color: 'var(--primary)', fontFamily: "'Space Grotesk', sans-serif" }}>
+                  {r.sender_name?.[0]?.toUpperCase() || <User className="w-4 h-4" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-bold text-sm" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
+                    {r.sender_name}
+                    <span className="ml-2 badge badge-secondary text-xs font-normal capitalize">{r.sender_role}</span>
+                  </p>
+                  <p className="text-xs font-semibold mt-0.5" style={{ color: 'var(--primary)' }}>
+                    {r.startup_name}
+                    {r.funding_stage && <span className="ml-2 font-normal" style={{ color: 'var(--text-muted)' }}>{r.funding_stage}</span>}
+                    {r.ask_amount && <span className="ml-2 font-normal" style={{ color: 'var(--text-muted)' }}>· {r.ask_amount}</span>}
+                  </p>
+                </div>
+              </div>
+              <p className="text-xs leading-relaxed mb-3 px-1" style={{ color: 'var(--text-secondary)' }}>
+                {r.why}
+              </p>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => handle(r.id, 'accept')}
+                  disabled={!!acting[r.id]}
+                  className="flex-1 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+                  style={{ backgroundColor: 'var(--primary)', color: '#fff' }}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  {acting[r.id] === 'accept' ? 'Accepting…' : 'Accept'}
+                </button>
+                <button
+                  onClick={() => handle(r.id, 'decline')}
+                  disabled={!!acting[r.id]}
+                  className="flex-1 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all"
+                  style={{ backgroundColor: 'var(--surface)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }}
+                >
+                  <XCircle className="w-3.5 h-3.5" />
+                  {acting[r.id] === 'decline' ? 'Declining…' : 'Decline'}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Main Dashboard ───────────────────────────────────────────────
 export default function DashboardPage() {
   const { user, loading } = useAuth();
@@ -854,6 +1207,9 @@ export default function DashboardPage() {
           />
         )}
 
+        {/* ── INVESTOR: incoming connect requests ── */}
+        {user.role === 'investor' && isVerified && <IncomingRequestsSection />}
+
         {/* ── INVESTOR: not yet verified ── */}
         {user.role === 'investor' && !profileLoading && !isVerified && (
           <InvestorStatusScreen
@@ -869,6 +1225,7 @@ export default function DashboardPage() {
             <h1 className="text-2xl font-bold mb-5" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
               Discover
             </h1>
+            <MeetInvestorSection />
             <NewbieDiscoverView />
           </div>
         )}
@@ -978,6 +1335,13 @@ export default function DashboardPage() {
               </div>
             )}
           </>
+        )}
+
+        {/* ── STARTUP: Meet Investor section ── */}
+        {user.role === 'startup' && (
+          <div className="mt-8">
+            <MeetInvestorSection />
+          </div>
         )}
       </main>
     </div>

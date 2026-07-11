@@ -101,8 +101,22 @@ async function createMeetingToken(roomName, userName) {
   return data.token;
 }
 
+// Get existing room or create a new one (for instant calls)
+async function getOrCreateCallRoom(name) {
+  const check = await request('GET', `/rooms/${name}`);
+  if (check.status === 200) return check.data;
+  const exp = Math.floor(Date.now() / 1000) + 7200; // 2 hours
+  const create = await request('POST', '/rooms', {
+    name,
+    properties: { max_participants: 2, exp, enable_screenshare: false, enable_chat: false, start_video_off: false, start_audio_off: false },
+  });
+  if (create.status !== 200) throw new Error(`Daily getOrCreateCallRoom failed: ${JSON.stringify(create.data)}`);
+  return create.data;
+}
+
 module.exports = {
   createRoom, createToken, deleteRoom,
   createMeetingRoom, createMeetingToken,
+  getOrCreateCallRoom,
   PITCH_DURATION_SECS,
 };

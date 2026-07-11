@@ -1,7 +1,7 @@
 const router  = require('express').Router();
 const db      = require('../db');
 const auth    = require('../middleware/auth');
-const { createRoom, createToken, deleteRoom, PITCH_DURATION_SECS } = require('../lib/daily');
+const { createRoom, createToken, deleteRoom, getOrCreateCallRoom, createMeetingToken, PITCH_DURATION_SECS } = require('../lib/daily');
 const { getIO } = require('../socket');
 const { autoStartVideo } = require('../lib/sessionInvites');
 const { createPendingReviews, hasPendingReviews } = require('../lib/reviews');
@@ -274,6 +274,42 @@ router.patch('/:roomName/end', auth, async (req, res) => {
   } catch (err) {
     console.error('[VIDEO END ERROR]', err.message);
     res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// ── POST /api/video/instant — instant call room for a direct conversation ──
+router.post('/instant', auth, async (req, res) => {
+  const { conversation_id } = req.body;
+  if (!conversation_id) return res.status(400).json({ error: 'conversation_id required' });
+
+  // Verify requester is a participant
+  const { rows: [conv] } = await db.query(
+    `SELECT * FROM direct_conversations WHERE id=$1 AND (user_a_id=$2 OR user_b_id=$2)`,
+    [conversation_id, req.user.id]
+  );
+  if (!conv) return res.status(403).json({ error: 'Not part of this conversation' });
+
+  try {
+    const roomName = `call-${conversation_id.replace(/-/g, '').slice(0, 20)}`;
+    const room = await getOrCreateCallRoom(roomName);
+
+    // Resolve display name
+    const { rows: [profile] } = await db.query(
+      `SELECT COALESCE(ip.name, sp.name, np.name) AS name
+       FROM users u
+       LEFT JOIN investor_profiles ip ON ip.user_id = u.id
+       LEFT JOIN startup_profiles  sp ON sp.user_id = u.id
+       LEFT JOIN newbie_profiles   np ON np.user_id = u.id
+       WHERE u.id = $1`,
+      [req.user.id]
+    );
+    const userName = profile?.name || req.user.email;
+    const token = await createMeetingToken(roomName, userName);
+
+    res.json({ room_url: room.url, room_name: roomName, token });
+  } catch (err) {
+    console.error('[INSTANT CALL]', err.message);
+    res.status(500).json({ error: 'Failed to create call room' });
   }
 });
 

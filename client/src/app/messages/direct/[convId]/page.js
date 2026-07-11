@@ -6,7 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useSocket } from '@/context/SocketContext';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
-import { Send, ArrowLeft } from 'lucide-react';
+import { Send, ArrowLeft, Video, X } from 'lucide-react';
 
 export default function DirectChatPage() {
   const { convId } = useParams();
@@ -18,6 +18,8 @@ export default function DirectChatPage() {
   const [partnerPhoto, setPartnerPhoto] = useState(null);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [callRoom, setCallRoom] = useState(null);
+  const [callLoading, setCallLoading] = useState(false);
   const bottomRef = useRef(null);
 
   useEffect(() => {
@@ -54,6 +56,18 @@ export default function DirectChatPage() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  const startCall = async () => {
+    setCallLoading(true);
+    try {
+      const { data } = await api.post('/video/instant', { conversation_id: convId });
+      setCallRoom(data);
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to start call');
+    } finally {
+      setCallLoading(false);
+    }
+  };
+
   const send = async (e) => {
     e.preventDefault();
     if (!input.trim() || sending) return;
@@ -74,6 +88,25 @@ export default function DirectChatPage() {
     <div className="page-shell flex flex-col" style={{ minHeight: '100dvh' }}>
       <Navbar />
 
+      {/* ── Call overlay ── */}
+      {callRoom && (
+        <div className="fixed inset-0 z-[300] flex flex-col" style={{ backgroundColor: '#000' }}>
+          <div className="flex items-center justify-between px-4 py-3" style={{ backgroundColor: 'var(--card)' }}>
+            <p className="font-semibold text-sm" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
+              Call with {partnerName}
+            </p>
+            <button onClick={() => setCallRoom(null)} className="btn-ghost p-2 rounded-full flex items-center gap-1 text-xs" style={{ color: 'var(--text-muted)' }}>
+              <X className="w-4 h-4" /> End call
+            </button>
+          </div>
+          <iframe
+            src={`${callRoom.room_url}?t=${callRoom.token}`}
+            allow="camera; microphone; fullscreen; display-capture"
+            className="flex-1 w-full border-none"
+          />
+        </div>
+      )}
+
       {/* Chat header */}
       <div
         className="fixed top-0 md:left-[245px] left-0 right-0 z-40 flex items-center gap-3 px-4 py-3 border-b"
@@ -90,12 +123,24 @@ export default function DirectChatPage() {
             ? <img src={partnerPhoto} alt={partnerName} className="w-full h-full object-cover"/>
             : partnerName?.[0]?.toUpperCase() || '?'}
         </div>
-        <div>
+        <div className="flex-1 min-w-0">
           <p className="font-semibold text-sm" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
             {partnerName || 'Loading…'}
           </p>
           <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Direct message</p>
         </div>
+        <button
+          onClick={startCall}
+          disabled={callLoading}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold flex-shrink-0 transition-all"
+          style={{ backgroundColor: 'var(--primary)', color: '#fff' }}
+          title="Start video/voice call"
+        >
+          {callLoading
+            ? <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            : <Video className="w-3.5 h-3.5" />}
+          Call Now
+        </button>
       </div>
 
       {/* Message list */}

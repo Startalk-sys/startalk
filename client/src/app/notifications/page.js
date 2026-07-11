@@ -21,7 +21,10 @@ function notifIcon(type) {
   switch (type) {
     case 'community_like':    return { Icon: Heart,       bg: '#fef2f2', color: '#E8400C' };
     case 'community_comment': return { Icon: MessageCircle, bg: '#eff6ff', color: '#3b82f6' };
-    case 'connection_request':return { Icon: UserCheck,   bg: '#f0fdf4', color: '#16a34a' };
+    case 'connection_request':
+    case 'connect_request_investor': return { Icon: UserCheck, bg: '#f0fdf4', color: '#16a34a' };
+    case 'connect_accepted':  return { Icon: CheckCircle, bg: '#f0fdf4', color: '#16a34a' };
+    case 'connect_declined':  return { Icon: Bell,        bg: '#fef2f2', color: '#dc2626' };
     case 'session_invite':
     case 'session_started':   return { Icon: Video,       bg: '#eef2ff', color: '#6366f1' };
     case 'community_group':   return { Icon: Users,       bg: '#f0fdf4', color: '#059669' };
