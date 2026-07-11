@@ -116,3 +116,33 @@ router.put('/profile', auth, async (req, res) => {
 });
 
 module.exports = router;
+
+// GET /api/investors/stats/me
+router.get('/stats/me', auth, async (req, res) => {
+  if (req.user.role !== 'investor') return res.status(403).json({ error: 'Forbidden' });
+  try {
+    const [sessions, reviews, matches] = await Promise.all([
+      db.query(`SELECT COUNT(*) AS total,
+                  SUM(CASE WHEN si.status='completed' THEN 1 ELSE 0 END) AS completed
+                FROM pitch_sessions ps
+                JOIN session_invites si ON si.session_id = ps.id
+                WHERE ps.investor_id = $1`, [req.user.id]),
+      db.query(`SELECT COUNT(*) AS total,
+                  ROUND(AVG(overall_investor),1) AS avg_overall,
+                  ROUND(AVG(punctuality),1) AS avg_punctuality,
+                  ROUND(AVG(respectfulness),1) AS avg_respect,
+                  ROUND(AVG(clarity_decision),1) AS avg_clarity
+                FROM session_reviews WHERE reviewee_id = $1`, [req.user.id]),
+      db.query(`SELECT COUNT(*) AS total FROM matches
+                WHERE investor_id=(SELECT id FROM investor_profiles WHERE user_id=$1)`, [req.user.id]),
+    ]);
+    res.json({
+      sessions: sessions.rows[0],
+      reviews:  reviews.rows[0],
+      matches:  matches.rows[0],
+    });
+  } catch (err) {
+    console.error('[INVESTOR STATS]', err.message);
+    res.status(500).json({ error: 'Server error' });
+  }
+});

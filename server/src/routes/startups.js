@@ -187,3 +187,31 @@ router.post('/:id/report', auth, async (req, res) => {
 });
 
 module.exports = router;
+
+// GET /api/startups/stats/me
+router.get('/stats/me', auth, async (req, res) => {
+  if (req.user.role !== 'startup') return res.status(403).json({ error: 'Forbidden' });
+  try {
+    const [sessions, reviews, matches] = await Promise.all([
+      db.query(`SELECT COUNT(*) AS total,
+                  SUM(CASE WHEN si.status='completed' THEN 1 ELSE 0 END) AS completed
+                FROM session_invites si WHERE si.founder_user_id=$1`, [req.user.id]),
+      db.query(`SELECT COUNT(*) AS total,
+                  ROUND(AVG(pitch_clarity),1) AS avg_clarity,
+                  ROUND(AVG(honesty),1) AS avg_honesty,
+                  ROUND(AVG(preparation),1) AS avg_preparation,
+                  ROUND(AVG(overall_founder),1) AS avg_overall
+                FROM session_reviews WHERE reviewee_id=$1`, [req.user.id]),
+      db.query(`SELECT COUNT(*) AS total FROM matches
+                WHERE startup_id=(SELECT id FROM startup_profiles WHERE user_id=$1)`, [req.user.id]),
+    ]);
+    res.json({
+      sessions: sessions.rows[0],
+      reviews:  reviews.rows[0],
+      matches:  matches.rows[0],
+    });
+  } catch (err) {
+    console.error('[STARTUP STATS]', err.message);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
