@@ -37,17 +37,9 @@ CREATE TABLE IF NOT EXISTS community_memberships (
 );
 
 -- 3. Extend community_posts ───────────────────────────────────────
--- Drop ALL check constraints on community_posts so we can recreate clean
-DO $$
-DECLARE r RECORD;
-BEGIN
-  FOR r IN
-    SELECT constraint_name FROM information_schema.table_constraints
-    WHERE table_name='community_posts' AND constraint_type='CHECK'
-  LOOP
-    EXECUTE 'ALTER TABLE community_posts DROP CONSTRAINT ' || quote_ident(r.constraint_name);
-  END LOOP;
-END $$;
+-- Drop old check constraint and recreate with correct values
+ALTER TABLE community_posts DROP CONSTRAINT IF EXISTS community_posts_community_check;
+ALTER TABLE community_posts DROP CONSTRAINT IF EXISTS community_posts_community_community_check;
 
 -- Clear stale test data from the old investor_hub schema
 DELETE FROM community_posts;
@@ -55,16 +47,8 @@ DELETE FROM community_posts;
 ALTER TABLE community_posts
   ALTER COLUMN community TYPE VARCHAR(20);
 
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.table_constraints
-    WHERE table_name='community_posts' AND constraint_name='community_posts_community_check'
-  ) THEN
-    ALTER TABLE community_posts ADD CONSTRAINT community_posts_community_check
-    CHECK (community IN ('investor','startup','newbie'));
-  END IF;
-END $$;
+ALTER TABLE community_posts ADD CONSTRAINT community_posts_community_check
+  CHECK (community IN ('investor','startup','newbie'));
 
 ALTER TABLE community_posts
   ADD COLUMN IF NOT EXISTS post_type       VARCHAR(20) NOT NULL DEFAULT 'post',
