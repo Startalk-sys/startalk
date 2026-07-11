@@ -332,7 +332,7 @@ export default function SessionQueuePage() {
         ) : (
           <>
             {/* ── Active video call ─────────────────────────────── */}
-            {activeCall && (
+            {activeCall && activeCall.room_url && activeCall.token && (
               <div className="mb-6">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
