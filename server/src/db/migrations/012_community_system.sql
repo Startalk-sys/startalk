@@ -15,9 +15,16 @@ BEGIN
   END IF;
 END $$;
 
-ALTER TABLE users
-  ADD CONSTRAINT users_role_check
-  CHECK (role IN ('investor','startup','newbie','admin'));
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.table_constraints
+    WHERE table_name='users' AND constraint_name='users_role_check'
+  ) THEN
+    ALTER TABLE users ADD CONSTRAINT users_role_check
+    CHECK (role IN ('investor','startup','newbie','admin'));
+  END IF;
+END $$;
 
 -- 2. Community memberships ────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS community_memberships (
@@ -50,9 +57,16 @@ DELETE FROM community_posts;
 ALTER TABLE community_posts
   ALTER COLUMN community TYPE VARCHAR(20);
 
-ALTER TABLE community_posts
-  ADD CONSTRAINT community_posts_community_check
-  CHECK (community IN ('investor','startup','newbie'));
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.table_constraints
+    WHERE table_name='community_posts' AND constraint_name='community_posts_community_check'
+  ) THEN
+    ALTER TABLE community_posts ADD CONSTRAINT community_posts_community_check
+    CHECK (community IN ('investor','startup','newbie'));
+  END IF;
+END $$;
 
 ALTER TABLE community_posts
   ADD COLUMN IF NOT EXISTS post_type       VARCHAR(20) NOT NULL DEFAULT 'post',
