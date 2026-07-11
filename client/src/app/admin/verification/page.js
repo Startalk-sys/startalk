@@ -248,12 +248,11 @@ export default function AdminVerificationPage() {
                         />
                         <button
                           onClick={() => approve(inv.id)}
-                          disabled={!holdMet || acting === inv.id}
-                          className="btn-primary text-xs py-2 rounded-md flex items-center justify-center gap-1.5 disabled:cursor-not-allowed"
-                          title={!holdMet ? `24h hold: ${hoursLeft.toFixed(1)}h remaining` : 'Approve'}
+                          disabled={acting === inv.id}
+                          className="btn-primary text-xs py-2 rounded-md flex items-center justify-center gap-1.5"
                         >
                           <ShieldCheck className="w-3.5 h-3.5" />
-                          {acting === inv.id ? 'Approving…' : holdMet ? 'Approve' : `Wait ${hoursLeft.toFixed(1)}h`}
+                          {acting === inv.id ? 'Approving…' : 'Approve'}
                         </button>
                         <button
                           onClick={() => reject(inv.id)}

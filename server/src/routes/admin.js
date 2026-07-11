@@ -57,14 +57,6 @@ router.patch('/investors/:id/approve', adminAuth, async (req, res) => {
     if (verification_status === 'verified')
       return res.status(400).json({ error: 'Investor is already verified' });
 
-    const hoursElapsed = (Date.now() - new Date(submitted_at).getTime()) / 3_600_000;
-    if (hoursElapsed < VERIFICATION_HOLD_HOURS) {
-      const remaining = (VERIFICATION_HOLD_HOURS - hoursElapsed).toFixed(1);
-      return res.status(400).json({
-        error: `Verification hold period not met. ${remaining} hours remaining.`,
-      });
-    }
-
     const { rows: updated } = await db.query(
       `UPDATE investor_profiles
        SET verification_status = 'verified', verified_at = NOW(), admin_notes = $1
