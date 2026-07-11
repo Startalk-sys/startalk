@@ -37,18 +37,16 @@ CREATE TABLE IF NOT EXISTS community_memberships (
 );
 
 -- 3. Extend community_posts ───────────────────────────────────────
--- Drop old community constraint so we can swap names
+-- Drop ALL check constraints on community_posts so we can recreate clean
 DO $$
-DECLARE v TEXT;
+DECLARE r RECORD;
 BEGIN
-  SELECT constraint_name INTO v
-  FROM information_schema.table_constraints
-  WHERE table_name='community_posts' AND constraint_type='CHECK'
-    AND constraint_name LIKE '%community%'
-  LIMIT 1;
-  IF v IS NOT NULL THEN
-    EXECUTE 'ALTER TABLE community_posts DROP CONSTRAINT ' || quote_ident(v);
-  END IF;
+  FOR r IN
+    SELECT constraint_name FROM information_schema.table_constraints
+    WHERE table_name='community_posts' AND constraint_type='CHECK'
+  LOOP
+    EXECUTE 'ALTER TABLE community_posts DROP CONSTRAINT ' || quote_ident(r.constraint_name);
+  END LOOP;
 END $$;
 
 -- Clear stale test data from the old investor_hub schema
