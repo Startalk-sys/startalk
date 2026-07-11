@@ -344,6 +344,11 @@ export default function Navbar() {
           }
           <span className="text-[10px] font-medium" style={{ color: 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>Theme</span>
         </button>
+
+        <button onClick={handleLogout} className="flex flex-col items-center gap-0.5 px-3 py-1">
+          <LogOut className="w-5 h-5" style={{ color: 'var(--text-muted)' }} />
+          <span className="text-[10px] font-medium" style={{ color: 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>Logout</span>
+        </button>
       </nav>
     </>
   );

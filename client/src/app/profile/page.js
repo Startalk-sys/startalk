@@ -98,7 +98,7 @@ function StartupForm({ initial, onSave, router }) {
       const { data } = await api.put('/startups/profile', form);
       onSave(data);
       toast.success('Profile saved!');
-      router.push('/dashboard');
+      setTimeout(() => { window.location.href = '/dashboard'; }, 400);
     } catch (err) {
       toast.error(err.response?.data?.error || 'Failed to save profile');
     } finally {
@@ -238,7 +238,7 @@ function InvestorForm({ initial, onSave, router }) {
       const { data } = await api.put('/investors/profile', payload);
       onSave(data);
       toast.success('Profile saved!');
-      router.push('/dashboard');
+      setTimeout(() => { window.location.href = '/dashboard'; }, 400);
     } catch (err) {
       toast.error(err.response?.data?.error || 'Failed to save profile');
     } finally {
@@ -349,7 +349,7 @@ function NewbieForm({ initial, onSave, router }) {
       const { data } = await api.put('/newbies/profile/me', form);
       onSave(data);
       toast.success('Profile saved!');
-      router.push('/dashboard');
+      setTimeout(() => { window.location.href = '/dashboard'; }, 400);
     } catch (err) {
       toast.error(err.response?.data?.error || 'Failed to save profile');
     } finally {
