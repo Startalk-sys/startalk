@@ -31,138 +31,7 @@ const newbieNavLinks = [
   { href: '/profile',            label: 'Profile',          icon: User },
 ];
 
-// ── Notification panel ───────────────────────────────────────────
-function NotificationPanel({ onClose, isMobile }) {
-  const { notifications, markRead, markAllRead } = useNotifications();
-  const router = useRouter();
-  const [acting, setActing] = useState({});
-
-  const handleClick = async (notif) => {
-    if (!notif.read) await markRead(notif.id);
-    if (notif.data?.session_id) { router.push(`/session/${notif.data.session_id}`); onClose(); }
-    if (notif.data?.conversation_id) { router.push(`/messages/direct/${notif.data.conversation_id}`); onClose(); }
-  };
-
-  const handleAccept = async (e, notif) => {
-    e.stopPropagation();
-    if (acting[notif.id]) return;
-    setActing((p) => ({ ...p, [notif.id]: 'accepting' }));
-    try {
-      const { data } = await api.post(`/newbies/connect/${notif.data.request_id}/accept`);
-      await markRead(notif.id);
-      toast.success('Connection accepted! You can now chat.');
-      router.push(`/messages/direct/${data.conversation_id}`);
-      onClose();
-    } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to accept');
-      setActing((p) => ({ ...p, [notif.id]: null }));
-    }
-  };
-
-  const handleDecline = async (e, notif) => {
-    e.stopPropagation();
-    if (acting[notif.id]) return;
-    setActing((p) => ({ ...p, [notif.id]: 'declining' }));
-    try {
-      await api.post(`/newbies/connect/${notif.data.request_id}/decline`);
-      await markRead(notif.id);
-      toast('Connection request declined.');
-    } catch {
-      toast.error('Failed to decline');
-    }
-    setActing((p) => ({ ...p, [notif.id]: null }));
-  };
-
-  // Desktop: panel opens to the RIGHT of the sidebar (left-full)
-  // Mobile: panel opens upward above the bottom bar (bottom-full)
-  const panelPos = isMobile
-    ? 'absolute bottom-full right-0 mb-2 w-80'
-    : 'fixed left-[253px] top-auto w-80';
-
-  return (
-    <div
-      className={`${panelPos} rounded-xl shadow-modal z-[200] overflow-hidden`}
-      style={{ backgroundColor: 'var(--card)', border: '1px solid var(--border)' }}
-    >
-      <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
-        <span className="font-bold text-sm" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
-          Notifications
-        </span>
-        <div className="flex items-center gap-2">
-          <button onClick={markAllRead} className="text-xs" style={{ color: 'var(--text-muted)' }}>Mark all read</button>
-          <button onClick={onClose} className="btn-ghost p-1 rounded-lg"><X className="w-3.5 h-3.5" /></button>
-        </div>
-      </div>
-
-      {notifications.length === 0 ? (
-        <div className="px-4 py-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-          No notifications yet
-        </div>
-      ) : (
-        <div className="max-h-[400px] overflow-y-auto divide-y" style={{ borderColor: 'var(--divider)' }}>
-          {notifications.map((n) => (
-            <div
-              key={n.id}
-              onClick={() => handleClick(n)}
-              className="w-full text-left px-4 py-3 transition-colors cursor-pointer"
-              style={{ backgroundColor: n.read ? 'transparent' : 'var(--primary-50)' }}
-            >
-              <div className="flex items-start gap-3">
-                <div
-                  className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5"
-                  style={{ backgroundColor: 'var(--primary-100)' }}
-                >
-                  {n.type === 'connection_request' ? (
-                    <UserCheck className="w-4 h-4" style={{ color: 'var(--primary)' }} />
-                  ) : (
-                    <Video className="w-4 h-4" style={{ color: 'var(--primary)' }} />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold mb-0.5" style={{ color: 'var(--text-primary)', fontFamily: "'Space Grotesk', sans-serif" }}>
-                    {n.title}
-                  </p>
-                  <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                    {n.body}
-                  </p>
-                  <p className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>
-                    {new Date(n.created_at).toLocaleString()}
-                  </p>
-                  {/* Accept / Decline buttons for connection requests */}
-                  {n.type === 'connection_request' && n.data?.request_id && !n.read && (
-                    <div className="flex gap-2 mt-2" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        onClick={(e) => handleAccept(e, n)}
-                        disabled={!!acting[n.id]}
-                        className="flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-semibold transition-all"
-                        style={{ backgroundColor: 'var(--primary)', color: '#fff' }}
-                      >
-                        <UserCheck className="w-3 h-3" />
-                        {acting[n.id] === 'accepting' ? 'Accepting…' : 'Accept'}
-                      </button>
-                      <button
-                        onClick={(e) => handleDecline(e, n)}
-                        disabled={!!acting[n.id]}
-                        className="flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-semibold transition-all"
-                        style={{ backgroundColor: 'var(--surface)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }}
-                      >
-                        <UserX className="w-3 h-3" />
-                        {acting[n.id] === 'declining' ? 'Declining…' : 'Decline'}
-                      </button>
-                    </div>
-                  )}
-                </div>
-                {!n.read && (
-                  <div className="w-2 h-2 rounded-full flex-shrink-0 mt-1.5" style={{ backgroundColor: 'var(--primary)' }} />
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
+// (NotificationPanel removed — notifications now live at /notifications)
 
 // ── Contact Us Modal ─────────────────────────────────────────────
 function ContactModal({ user, onClose }) {
@@ -287,52 +156,81 @@ export default function Navbar() {
   const { socket } = useSocket();
   const pathname = usePathname();
   const router = useRouter();
-  const [showNotifs, setShowNotifs] = useState(false);
   const [showContact, setShowContact] = useState(false);
 
   const navLinks = user?.role === 'newbie' ? newbieNavLinks : baseNavLinks;
 
-  // Live toast for incoming connection requests
+  // Live toasts for all incoming notifications
   useEffect(() => {
     if (!socket) return;
     const handler = (notif) => {
-      if (notif.type !== 'connection_request') return;
-      toast(
-        (t) => (
-          <div className="flex flex-col gap-2 min-w-[240px]">
-            <p className="text-sm font-semibold" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
-              {notif.title}
-            </p>
-            <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{notif.body}</p>
-            <div className="flex gap-2 mt-1">
-              <button
-                className="flex-1 py-1.5 rounded-lg text-xs font-bold text-white"
-                style={{ backgroundColor: 'var(--primary)' }}
-                onClick={async () => {
-                  toast.dismiss(t.id);
-                  try {
-                    const { data } = await api.post(`/newbies/connect/${notif.data.request_id}/accept`);
-                    toast.success('Connection accepted!');
-                    router.push(`/messages/direct/${data.conversation_id}`);
-                  } catch (err) {
-                    toast.error(err.response?.data?.error || 'Failed to accept');
-                  }
-                }}
-              >
-                Accept
-              </button>
-              <button
-                className="flex-1 py-1.5 rounded-lg text-xs font-semibold"
-                style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
-                onClick={() => toast.dismiss(t.id)}
-              >
-                Later
-              </button>
+      if (notif.type === 'connection_request') {
+        toast(
+          (t) => (
+            <div className="flex flex-col gap-2 min-w-[240px]">
+              <p className="text-sm font-semibold" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+                {notif.title}
+              </p>
+              <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{notif.body}</p>
+              <div className="flex gap-2 mt-1">
+                <button
+                  className="flex-1 py-1.5 rounded-lg text-xs font-bold text-white"
+                  style={{ backgroundColor: 'var(--primary)' }}
+                  onClick={async () => {
+                    toast.dismiss(t.id);
+                    try {
+                      const { data } = await api.post(`/newbies/connect/${notif.data.request_id}/accept`);
+                      toast.success('Connection accepted!');
+                      router.push(`/messages/direct/${data.conversation_id}`);
+                    } catch (err) {
+                      toast.error(err.response?.data?.error || 'Failed to accept');
+                    }
+                  }}
+                >
+                  Accept
+                </button>
+                <button
+                  className="flex-1 py-1.5 rounded-lg text-xs font-semibold"
+                  style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
+                  onClick={() => toast.dismiss(t.id)}
+                >
+                  Later
+                </button>
+              </div>
             </div>
-          </div>
-        ),
-        { duration: 10000, position: 'top-right' }
-      );
+          ),
+          { duration: 10000, position: 'top-right' }
+        );
+      } else {
+        // Generic toast for likes, comments, session invites, etc.
+        toast(
+          (t) => (
+            <div
+              className="flex items-start gap-3 min-w-[240px] cursor-pointer"
+              onClick={() => {
+                toast.dismiss(t.id);
+                if (notif.data?.session_id) router.push(`/session/${notif.data.session_id}`);
+                else if (notif.data?.conversation_id) router.push(`/messages/direct/${notif.data.conversation_id}`);
+                else if (notif.data?.community) router.push(`/community/${notif.data.community}`);
+                else router.push('/notifications');
+              }}
+            >
+              <Bell className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: 'var(--primary)' }} />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold leading-snug" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+                  {notif.title}
+                </p>
+                {notif.body && (
+                  <p className="text-xs mt-0.5 line-clamp-2" style={{ color: 'var(--text-secondary)' }}>
+                    {notif.body}
+                  </p>
+                )}
+              </div>
+            </div>
+          ),
+          { duration: 5000, position: 'top-right' }
+        );
+      }
     };
     socket.on('notification', handler);
     return () => socket.off('notification', handler);
@@ -377,26 +275,23 @@ export default function Navbar() {
           })}
 
           {/* Notifications bell */}
-          <div className="relative">
-            <button
-              onClick={() => setShowNotifs((v) => !v)}
-              className={`nav-item w-full ${showNotifs ? 'active' : ''}`}
-            >
-              <div className="relative">
-                <Bell className="w-5 h-5 flex-shrink-0" />
-                {unreadCount > 0 && (
-                  <span
-                    className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full text-white text-[9px] font-bold flex items-center justify-center"
-                    style={{ backgroundColor: 'var(--primary)', fontFamily: "'Space Grotesk', sans-serif" }}
-                  >
-                    {unreadCount > 9 ? '9+' : unreadCount}
-                  </span>
-                )}
-              </div>
-              <span style={{ fontFamily: "'DM Sans', sans-serif" }}>Notifications</span>
-            </button>
-            {showNotifs && <NotificationPanel onClose={() => setShowNotifs(false)} isMobile={false} />}
-          </div>
+          <Link
+            href="/notifications"
+            className={`nav-item ${pathname.startsWith('/notifications') ? 'active' : ''}`}
+          >
+            <div className="relative">
+              <Bell className="w-5 h-5 flex-shrink-0" />
+              {unreadCount > 0 && (
+                <span
+                  className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full text-white text-[9px] font-bold flex items-center justify-center"
+                  style={{ backgroundColor: 'var(--primary)', fontFamily: "'Space Grotesk', sans-serif" }}
+                >
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
+            </div>
+            <span style={{ fontFamily: "'DM Sans', sans-serif" }}>Notifications</span>
+          </Link>
         </nav>
 
         {/* Bottom actions */}
@@ -445,7 +340,7 @@ export default function Navbar() {
         })}
 
         {/* Mobile bell */}
-        <button onClick={() => setShowNotifs((v) => !v)} className="flex flex-col items-center gap-0.5 px-3 py-1 relative">
+        <Link href="/notifications" className="flex flex-col items-center gap-0.5 px-3 py-1 relative">
           <div className="relative">
             <Bell className="w-5 h-5" style={{ color: unreadCount > 0 ? 'var(--primary)' : 'var(--text-muted)' }} />
             {unreadCount > 0 && (
@@ -457,9 +352,8 @@ export default function Navbar() {
               </span>
             )}
           </div>
-          <span className="text-[10px] font-medium" style={{ color: 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>Alerts</span>
-          {showNotifs && <NotificationPanel onClose={() => setShowNotifs(false)} isMobile={true} />}
-        </button>
+          <span className="text-[10px] font-medium" style={{ color: pathname.startsWith('/notifications') ? 'var(--primary)' : 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>Alerts</span>
+        </Link>
 
         <button onClick={toggle} className="flex flex-col items-center gap-0.5 px-3 py-1">
           {theme === 'dark'

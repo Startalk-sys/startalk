@@ -12,6 +12,20 @@ const { getIO } = require('../socket');
 const HOME = { investor: 'investor', startup: 'startup', newbie: 'newbie' };
 const VALID = ['investor','startup','newbie'];
 
+async function createNotification(userId, type, title, body, data = {}) {
+  try {
+    const { rows: [n] } = await db.query(
+      `INSERT INTO notifications (user_id, type, title, body, data)
+       VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+      [userId, type, title, body, JSON.stringify(data)]
+    );
+    getIO().to(`user:${userId}`).emit('notification', n);
+    return n;
+  } catch (err) {
+    console.error('[NOTIF CREATE]', err.message);
+  }
+}
+
 function homeCommunity(role) { return HOME[role] || null; }
 function communityLabel(c) {
   return c === 'investor' ? 'Investor Community'
@@ -360,6 +374,25 @@ router.post('/:slug/posts/:id/like', auth, requireMember, async (req, res) => {
     const { rows: [{ count }] } = await db.query(
       `SELECT COUNT(*)::int AS count FROM community_likes WHERE post_id=$1`, [req.params.id]
     );
+
+    // notify post author if this is a new like (not unlike) and not self-like
+    if (liked) {
+      const { rows: [post] } = await db.query(
+        `SELECT author_id, title, body FROM community_posts WHERE id=$1`, [req.params.id]
+      );
+      if (post && post.author_id !== req.user.id) {
+        const likerName = await senderName(req.user.id);
+        const preview = post.title || post.body?.slice(0, 50) || 'your post';
+        await createNotification(
+          post.author_id,
+          'community_like',
+          `${likerName} liked your post`,
+          `"${preview}"`,
+          { post_id: req.params.id, community: req.params.slug }
+        );
+      }
+    }
+
     res.json({ liked, likes: count });
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
@@ -401,6 +434,21 @@ router.post('/:slug/posts/:id/comments', auth, requireMember, async (req, res) =
       [req.params.id, req.user.id, body.trim()]
     );
     const name = await senderName(req.user.id);
+
+    // notify post author (if not self-comment)
+    const { rows: [post] } = await db.query(
+      `SELECT author_id, title FROM community_posts WHERE id=$1`, [req.params.id]
+    );
+    if (post && post.author_id !== req.user.id) {
+      await createNotification(
+        post.author_id,
+        'community_comment',
+        `${name} commented on your post`,
+        body.trim().slice(0, 100),
+        { post_id: req.params.id, community: req.params.slug }
+      );
+    }
+
     res.status(201).json({ ...c, author_name: name, is_mine: true });
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
