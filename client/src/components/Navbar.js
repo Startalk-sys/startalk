@@ -11,7 +11,7 @@ import toast from 'react-hot-toast';
 import {
   LayoutDashboard, GitMerge, MessageCircle, User,
   LogOut, Sun, Moon, Rocket, Bell, X, Video, Users,
-  TrendingUp, Lightbulb, UserCheck, UserX, Mail, Send,
+  TrendingUp, Lightbulb, UserCheck, UserX, Mail, Send, MoreHorizontal,
 } from 'lucide-react';
 
 const baseNavLinks = [
@@ -157,6 +157,7 @@ export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const [showContact, setShowContact] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
 
   const navLinks = user?.role === 'newbie' ? newbieNavLinks : baseNavLinks;
 
@@ -164,7 +165,49 @@ export default function Navbar() {
   useEffect(() => {
     if (!socket) return;
     const handler = (notif) => {
-      if (notif.type === 'connection_request') {
+      if (notif.type === 'connect_request_investor') {
+        toast(
+          (t) => (
+            <div className="flex flex-col gap-2 min-w-[240px]">
+              <p className="text-sm font-semibold" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+                {notif.title}
+              </p>
+              <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{notif.body}</p>
+              <div className="flex gap-2 mt-1">
+                <button
+                  className="flex-1 py-1.5 rounded-lg text-xs font-bold text-white"
+                  style={{ backgroundColor: 'var(--primary)' }}
+                  onClick={async () => {
+                    toast.dismiss(t.id);
+                    try {
+                      const { data } = await api.post(`/connect-requests/${notif.data.connect_request_id}/accept`);
+                      toast.success('Request accepted!');
+                      router.push(`/messages/direct/${data.conversation_id}`);
+                    } catch (err) {
+                      toast.error(err.response?.data?.error || 'Failed to accept');
+                    }
+                  }}
+                >
+                  Accept
+                </button>
+                <button
+                  className="flex-1 py-1.5 rounded-lg text-xs font-semibold"
+                  style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
+                  onClick={async () => {
+                    toast.dismiss(t.id);
+                    try {
+                      await api.post(`/connect-requests/${notif.data.connect_request_id}/decline`);
+                    } catch {}
+                  }}
+                >
+                  Decline
+                </button>
+              </div>
+            </div>
+          ),
+          { duration: 15000, position: 'top-right' }
+        );
+      } else if (notif.type === 'connection_request') {
         toast(
           (t) => (
             <div className="flex flex-col gap-2 min-w-[240px]">
@@ -355,23 +398,42 @@ export default function Navbar() {
           <span className="text-[10px] font-medium" style={{ color: pathname.startsWith('/notifications') ? 'var(--primary)' : 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>Alerts</span>
         </Link>
 
-        <button onClick={toggle} className="flex flex-col items-center gap-0.5 px-3 py-1">
-          {theme === 'dark'
-            ? <Sun className="w-5 h-5" style={{ color: 'var(--text-muted)' }} />
-            : <Moon className="w-5 h-5" style={{ color: 'var(--text-muted)' }} />
-          }
-          <span className="text-[10px] font-medium" style={{ color: 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>Theme</span>
-        </button>
-
-        <button onClick={() => setShowContact(true)} className="flex flex-col items-center gap-0.5 px-3 py-1">
-          <Mail className="w-5 h-5" style={{ color: 'var(--text-muted)' }} />
-          <span className="text-[10px] font-medium" style={{ color: 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>Contact</span>
-        </button>
-
-        <button onClick={handleLogout} className="flex flex-col items-center gap-0.5 px-3 py-1">
-          <LogOut className="w-5 h-5" style={{ color: 'var(--text-muted)' }} />
-          <span className="text-[10px] font-medium" style={{ color: 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>Logout</span>
-        </button>
+        {/* More menu — Theme / Contact / Logout */}
+        <div className="relative">
+          {showMoreMenu && (
+            <div
+              className="absolute bottom-full right-0 mb-2 rounded-xl shadow-modal overflow-hidden"
+              style={{ backgroundColor: 'var(--card)', border: '1px solid var(--border)', minWidth: '160px' }}
+            >
+              <button onClick={() => { toggle(); setShowMoreMenu(false); }}
+                className="w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors"
+                style={{ color: 'var(--text-primary)', fontFamily: "'DM Sans', sans-serif" }}
+              >
+                {theme === 'dark' ? <Sun className="w-4 h-4 flex-shrink-0" /> : <Moon className="w-4 h-4 flex-shrink-0" />}
+                {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+              </button>
+              <button onClick={() => { setShowContact(true); setShowMoreMenu(false); }}
+                className="w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors border-t"
+                style={{ color: 'var(--text-primary)', fontFamily: "'DM Sans', sans-serif", borderColor: 'var(--border)' }}
+              >
+                <Mail className="w-4 h-4 flex-shrink-0" /> Contact Us
+              </button>
+              <button onClick={handleLogout}
+                className="w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors border-t"
+                style={{ color: '#dc2626', fontFamily: "'DM Sans', sans-serif", borderColor: 'var(--border)' }}
+              >
+                <LogOut className="w-4 h-4 flex-shrink-0" /> Log out
+              </button>
+            </div>
+          )}
+          <button
+            onClick={() => setShowMoreMenu((v) => !v)}
+            className="flex flex-col items-center gap-0.5 px-3 py-1"
+          >
+            <MoreHorizontal className="w-5 h-5" style={{ color: showMoreMenu ? 'var(--primary)' : 'var(--text-muted)' }} />
+            <span className="text-[10px] font-medium" style={{ color: showMoreMenu ? 'var(--primary)' : 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>More</span>
+          </button>
+        </div>
       </nav>
     </>
   );

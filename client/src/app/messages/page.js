@@ -5,9 +5,9 @@ import Navbar from '@/components/Navbar';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
-import { MessageCircle, ChevronRight } from 'lucide-react';
+import { MessageCircle, ChevronRight, Users } from 'lucide-react';
 
-function ConvRow({ name, sub, unread, photo, onClick }) {
+function ConvRow({ name, sub, unread, photo, icon, onClick }) {
   return (
     <button
       onClick={onClick}
@@ -17,7 +17,9 @@ function ConvRow({ name, sub, unread, photo, onClick }) {
         className="avatar w-11 h-11 text-sm font-bold flex items-center justify-center flex-shrink-0 overflow-hidden"
         style={{ backgroundColor: 'var(--primary-100)', color: 'var(--primary)', fontFamily: "'Space Grotesk', sans-serif" }}
       >
-        {photo
+        {icon
+          ? icon
+          : photo
           ? <img src={photo} alt={name} className="w-full h-full object-cover"/>
           : name?.[0]?.toUpperCase()}
       </div>
@@ -47,6 +49,7 @@ export default function MessagesPage() {
   const router = useRouter();
   const [matches, setMatches] = useState([]);
   const [directConvs, setDirectConvs] = useState([]);
+  const [groups, setGroups] = useState([]);
 
   useEffect(() => {
     if (!loading && !user) router.push('/login');
@@ -54,8 +57,9 @@ export default function MessagesPage() {
 
   useEffect(() => {
     if (!user) return;
-    // All roles: load direct conversations
+    // All roles: load direct conversations and groups
     api.get('/direct').then((r) => setDirectConvs(r.data)).catch(() => {});
+    api.get('/community/groups/list').then((r) => setGroups(r.data)).catch(() => {});
     // Non-newbies: also load match-based conversations
     if (user.role !== 'newbie') {
       api.get('/matches')
@@ -66,7 +70,7 @@ export default function MessagesPage() {
 
   if (loading || !user) return null;
 
-  const isEmpty = matches.length === 0 && directConvs.length === 0;
+  const isEmpty = matches.length === 0 && directConvs.length === 0 && groups.length === 0;
 
   return (
     <div className="page-shell">
@@ -99,6 +103,18 @@ export default function MessagesPage() {
                 unread={c.unread_count}
                 photo={c.partner_photo}
                 onClick={() => router.push(`/messages/direct/${c.id}`)}
+              />
+            ))}
+            {/* Group chats */}
+            {groups.map((g) => (
+              <ConvRow
+                key={`g-${g.id}`}
+                name={g.name}
+                sub={g.last_message || `${g.member_count} member${g.member_count !== 1 ? 's' : ''} · Group`}
+                unread={0}
+                photo={null}
+                icon={<Users className="w-5 h-5" style={{ color: 'var(--primary)' }} />}
+                onClick={() => router.push(`/community/group/${g.id}`)}
               />
             ))}
             {/* Match-based conversations */}

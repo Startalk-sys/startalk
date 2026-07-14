@@ -46,7 +46,7 @@ const io = new Server(httpServer, {
 });
 
 app.use(cors(corsOptions));
-app.use(express.json());
+app.use(express.json({ limit: '20mb' }));
 
 // Initialise socket FIRST so getIO() works inside route handlers
 initSocket(io);
