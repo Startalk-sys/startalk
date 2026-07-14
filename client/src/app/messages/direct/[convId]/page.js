@@ -6,7 +6,15 @@ import { useAuth } from '@/context/AuthContext';
 import { useSocket } from '@/context/SocketContext';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
-import { Send, ArrowLeft, Video, X } from 'lucide-react';
+import { Send, ArrowLeft, Video, X, Image as ImageIcon, Phone } from 'lucide-react';
+
+function timeAgo(d) {
+  const s = (Date.now() - new Date(d)) / 1000;
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)}m`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h`;
+  return new Date(d).toLocaleDateString();
+}
 
 export default function DirectChatPage() {
   const { convId } = useParams();
@@ -18,8 +26,11 @@ export default function DirectChatPage() {
   const [partnerPhoto, setPartnerPhoto] = useState(null);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [mediaPreview, setMediaPreview] = useState(null);
   const [callRoom, setCallRoom] = useState(null);
   const [callLoading, setCallLoading] = useState(false);
+  const [incomingCall, setIncomingCall] = useState(null);
+  const fileRef = useRef(null);
   const bottomRef = useRef(null);
 
   useEffect(() => {
@@ -32,7 +43,6 @@ export default function DirectChatPage() {
       .then((r) => setMessages(r.data))
       .catch(() => toast.error('Failed to load messages'));
 
-    // Get partner info from conversations list
     api.get('/direct').then((r) => {
       const conv = r.data.find((c) => c.id === convId);
       if (conv) { setPartnerName(conv.partner_name); setPartnerPhoto(conv.partner_photo || null); }
@@ -41,20 +51,40 @@ export default function DirectChatPage() {
 
   useEffect(() => {
     if (!socket) return;
-    const handler = ({ conversation_id, message }) => {
+
+    const msgHandler = ({ conversation_id, message }) => {
       if (conversation_id !== convId) return;
       setMessages((prev) => {
         if (prev.find((m) => m.id === message.id)) return prev;
         return [...prev, message];
       });
     };
-    socket.on('direct:message', handler);
-    return () => socket.off('direct:message', handler);
+
+    const callHandler = (data) => {
+      setIncomingCall(data);
+    };
+
+    socket.on('direct:message', msgHandler);
+    socket.on('instant_call:incoming', callHandler);
+    return () => {
+      socket.off('direct:message', msgHandler);
+      socket.off('instant_call:incoming', callHandler);
+    };
   }, [socket, convId]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  const pickFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) { toast.error('File too large (max 10MB)'); return; }
+    const reader = new FileReader();
+    reader.onload = () => setMediaPreview(reader.result);
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
 
   const startCall = async () => {
     setCallLoading(true);
@@ -68,13 +98,22 @@ export default function DirectChatPage() {
     }
   };
 
+  const joinIncomingCall = () => {
+    setCallRoom(incomingCall);
+    setIncomingCall(null);
+  };
+
   const send = async (e) => {
     e.preventDefault();
-    if (!input.trim() || sending) return;
+    if ((!input.trim() && !mediaPreview) || sending) return;
     setSending(true);
     try {
-      await api.post(`/direct/${convId}/messages`, { content: input.trim() });
+      await api.post(`/direct/${convId}/messages`, {
+        content: input.trim() || undefined,
+        media_url: mediaPreview || undefined,
+      });
       setInput('');
+      setMediaPreview(null);
     } catch (err) {
       toast.error(err.response?.data?.error || 'Failed to send');
     } finally {
@@ -87,6 +126,34 @@ export default function DirectChatPage() {
   return (
     <div className="page-shell flex flex-col" style={{ minHeight: '100dvh' }}>
       <Navbar />
+
+      {/* ── Incoming call banner ── */}
+      {incomingCall && !callRoom && (
+        <div
+          className="fixed top-16 left-1/2 -translate-x-1/2 z-[200] flex items-center gap-3 px-4 py-3 rounded-2xl shadow-modal"
+          style={{ backgroundColor: 'var(--card)', border: '1px solid var(--border)', minWidth: '260px' }}
+        >
+          <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+            style={{ backgroundColor: 'var(--primary-100)' }}>
+            <Phone className="w-4 h-4" style={{ color: 'var(--primary)' }} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)', fontFamily: "'Space Grotesk', sans-serif" }}>
+              {incomingCall.caller_name || 'Someone'} is calling…
+            </p>
+          </div>
+          <button
+            onClick={joinIncomingCall}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white flex-shrink-0"
+            style={{ backgroundColor: 'var(--primary)' }}
+          >
+            Join
+          </button>
+          <button onClick={() => setIncomingCall(null)} className="btn-ghost p-1 rounded-full flex-shrink-0">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* ── Call overlay ── */}
       {callRoom && (
@@ -145,7 +212,7 @@ export default function DirectChatPage() {
 
       {/* Message list */}
       <main
-        className="flex-1 overflow-y-auto px-4 pb-24"
+        className="flex-1 overflow-y-auto px-4 pb-32 md:pb-24"
         style={{ paddingTop: '72px' }}
       >
         <div className="max-w-2xl mx-auto py-4 space-y-3">
@@ -166,16 +233,27 @@ export default function DirectChatPage() {
                       : m.sender_name?.[0]?.toUpperCase() || '?'}
                   </div>
                 )}
-                <div
-                  className="max-w-[70%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed"
-                  style={{
-                    backgroundColor: isMe ? 'var(--primary)' : 'var(--surface)',
-                    color: isMe ? '#fff' : 'var(--text-primary)',
-                    borderBottomRightRadius: isMe ? '4px' : undefined,
-                    borderBottomLeftRadius: !isMe ? '4px' : undefined,
-                  }}
-                >
-                  {m.content}
+                <div className="max-w-[70%]">
+                  {m.media_url && (
+                    <div className="mb-1 rounded-xl overflow-hidden" style={{ maxWidth: '220px' }}>
+                      {m.media_url.startsWith('data:video') || m.media_url.includes('video/')
+                        ? <video src={m.media_url} controls className="w-full rounded-xl" style={{ maxHeight: '180px' }} />
+                        : <img src={m.media_url} alt="media" className="w-full rounded-xl" style={{ maxHeight: '220px', objectFit: 'cover' }} />}
+                    </div>
+                  )}
+                  {m.content && (
+                    <div
+                      className="px-4 py-2.5 rounded-2xl text-sm leading-relaxed"
+                      style={{
+                        backgroundColor: isMe ? 'var(--primary)' : 'var(--surface)',
+                        color: isMe ? '#fff' : 'var(--text-primary)',
+                        borderBottomRightRadius: isMe ? '4px' : undefined,
+                        borderBottomLeftRadius: !isMe ? '4px' : undefined,
+                      }}
+                    >
+                      {m.content}
+                    </div>
+                  )}
                 </div>
               </div>
             );
@@ -187,25 +265,49 @@ export default function DirectChatPage() {
       {/* Input bar */}
       <form
         onSubmit={send}
-        className="fixed bottom-0 md:left-[245px] left-0 right-0 border-t px-4 py-3 flex gap-3 items-center"
+        className="fixed bottom-[60px] md:bottom-0 md:left-[245px] left-0 right-0 border-t px-4 py-3 flex flex-col gap-2"
         style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)' }}
       >
-        <input
-          className="input flex-1 rounded-full text-sm"
-          placeholder="Type a message…"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          style={{ backgroundColor: 'var(--surface)' }}
-          autoFocus
-        />
-        <button
-          type="submit"
-          disabled={!input.trim() || sending}
-          className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 transition-all"
-          style={{ backgroundColor: input.trim() ? 'var(--primary)' : 'var(--border)' }}
-        >
-          <Send className="w-4 h-4 text-white" />
-        </button>
+        {mediaPreview && (
+          <div className="relative inline-block self-start">
+            {mediaPreview.startsWith('data:video')
+              ? <video src={mediaPreview} className="h-16 rounded-lg" />
+              : <img src={mediaPreview} alt="preview" className="h-16 rounded-lg object-cover" />}
+            <button
+              type="button"
+              onClick={() => setMediaPreview(null)}
+              className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-white"
+              style={{ backgroundColor: 'var(--primary)' }}
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        )}
+        <div className="flex gap-2 items-center">
+          <input type="file" ref={fileRef} className="hidden" accept="image/*,video/*" onChange={pickFile} />
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="btn-ghost p-2 rounded-full flex-shrink-0"
+          >
+            <ImageIcon className="w-5 h-5" style={{ color: 'var(--text-muted)' }} />
+          </button>
+          <input
+            className="input flex-1 rounded-full text-sm"
+            placeholder="Type a message…"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            style={{ backgroundColor: 'var(--surface)' }}
+          />
+          <button
+            type="submit"
+            disabled={(!input.trim() && !mediaPreview) || sending}
+            className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 transition-all"
+            style={{ backgroundColor: (input.trim() || mediaPreview) ? 'var(--primary)' : 'var(--border)' }}
+          >
+            <Send className="w-4 h-4 text-white" />
+          </button>
+        </div>
       </form>
     </div>
   );

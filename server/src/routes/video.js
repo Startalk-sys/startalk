@@ -293,8 +293,8 @@ router.post('/instant', auth, async (req, res) => {
     const roomName = `call-${conversation_id.replace(/-/g, '').slice(0, 20)}`;
     const room = await getOrCreateCallRoom(roomName);
 
-    // Resolve display name
-    const { rows: [profile] } = await db.query(
+    // Resolve caller display name
+    const { rows: [callerProfile] } = await db.query(
       `SELECT COALESCE(ip.name, sp.name, np.name) AS name
        FROM users u
        LEFT JOIN investor_profiles ip ON ip.user_id = u.id
@@ -303,10 +303,32 @@ router.post('/instant', auth, async (req, res) => {
        WHERE u.id = $1`,
       [req.user.id]
     );
-    const userName = profile?.name || req.user.email;
-    const token = await createMeetingToken(roomName, userName);
+    const callerName = callerProfile?.name || req.user.email;
+    const callerToken = await createMeetingToken(roomName, callerName);
 
-    res.json({ room_url: room.url, room_name: roomName, token });
+    // Resolve partner and notify them
+    const partnerId = conv.user_a_id === req.user.id ? conv.user_b_id : conv.user_a_id;
+    const { rows: [partnerProfile] } = await db.query(
+      `SELECT COALESCE(ip.name, sp.name, np.name) AS name
+       FROM users u
+       LEFT JOIN investor_profiles ip ON ip.user_id = u.id
+       LEFT JOIN startup_profiles  sp ON sp.user_id = u.id
+       LEFT JOIN newbie_profiles   np ON np.user_id = u.id
+       WHERE u.id = $1`,
+      [partnerId]
+    );
+    const partnerName = partnerProfile?.name || '';
+    const partnerToken = await createMeetingToken(roomName, partnerName);
+
+    getIO().to(`user:${partnerId}`).emit('instant_call:incoming', {
+      room_url: room.url,
+      room_name: roomName,
+      token: partnerToken,
+      caller_name: callerName,
+      conversation_id,
+    });
+
+    res.json({ room_url: room.url, room_name: roomName, token: callerToken, caller_name: callerName });
   } catch (err) {
     console.error('[INSTANT CALL]', err.message);
     res.status(500).json({ error: 'Failed to create call room' });

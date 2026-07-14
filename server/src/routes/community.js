@@ -469,6 +469,30 @@ router.delete('/:slug/comments/:id', auth, async (req, res) => {
   }
 });
 
+// GET /api/community/search-users?q= — search users by name (for adding to groups)
+router.get('/search-users', auth, async (req, res) => {
+  const q = (req.query.q || '').trim();
+  if (!q) return res.json([]);
+  try {
+    const { rows } = await db.query(
+      `SELECT u.id, u.role,
+         COALESCE(ip.name, sp.name, np.name, u.email) AS name,
+         COALESCE(ip.photo_url, sp.photo_url, np.photo_url) AS photo_url
+       FROM users u
+       LEFT JOIN investor_profiles ip ON ip.user_id = u.id
+       LEFT JOIN startup_profiles  sp ON sp.user_id = u.id
+       LEFT JOIN newbie_profiles   np ON np.user_id = u.id
+       WHERE u.id != $1
+         AND LOWER(COALESCE(ip.name, sp.name, np.name, u.email)) LIKE LOWER($2)
+       LIMIT 20`,
+      [req.user.id, `%${q}%`]
+    );
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // ── Private Groups ────────────────────────────────────────────────
 
 // GET /api/community/groups  — my groups
@@ -552,6 +576,37 @@ router.get('/groups/:id', auth, async (req, res) => {
     );
     res.json({ ...group, members });
   } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// PUT /api/community/groups/:id — update group name, description, photo_url (admin only)
+router.put('/groups/:id', auth, async (req, res) => {
+  const { name, description, photo_url } = req.body;
+  if (!name && !description && !photo_url) return res.status(400).json({ error: 'Nothing to update' });
+  try {
+    const { rows: [me] } = await db.query(
+      `SELECT role FROM group_members WHERE group_id=$1 AND user_id=$2`,
+      [req.params.id, req.user.id]
+    );
+    if (!me) return res.status(403).json({ error: 'Not a member' });
+    if (me.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+
+    const sets = [];
+    const vals = [];
+    let idx = 1;
+    if (name)        { sets.push(`name=$${idx++}`);        vals.push(name); }
+    if (description) { sets.push(`description=$${idx++}`); vals.push(description); }
+    if (photo_url)   { sets.push(`photo_url=$${idx++}`);   vals.push(photo_url); }
+    vals.push(req.params.id);
+
+    const { rows: [updated] } = await db.query(
+      `UPDATE private_groups SET ${sets.join(',')} WHERE id=$${idx} RETURNING *`,
+      vals
+    );
+    res.json(updated);
+  } catch (err) {
+    console.error('[GROUP UPDATE]', err.message);
     res.status(500).json({ error: 'Server error' });
   }
 });

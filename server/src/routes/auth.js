@@ -88,12 +88,13 @@ router.put('/photo', require('../middleware/auth'), async (req, res) => {
               : req.user.role === 'investor' ? 'investor_profiles'
               : 'newbie_profiles';
   try {
-    // upsert — if profile row doesn't exist yet, create minimal row
-    await db.query(
-      `INSERT INTO ${table} (user_id, photo_url) VALUES ($1, $2)
-       ON CONFLICT (user_id) DO UPDATE SET photo_url = $2`,
+    const { rowCount } = await db.query(
+      `UPDATE ${table} SET photo_url = $2 WHERE user_id = $1`,
       [req.user.id, photo_url]
     );
+    if (rowCount === 0) {
+      return res.status(400).json({ error: 'Please complete your profile before uploading a photo.' });
+    }
     res.json({ ok: true, photo_url });
   } catch (err) {
     console.error('[PHOTO UPLOAD]', err.message);
