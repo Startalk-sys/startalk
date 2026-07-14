@@ -125,6 +125,20 @@ router.post('/:id/messages', auth, async (req, res) => {
     getIO().to(`user:${req.user.id}`).emit('direct:message', { conversation_id: req.params.id, message: msgWithName });
 
     res.status(201).json(msgWithName);
+
+    // Notify recipient (non-blocking)
+    setImmediate(async () => {
+      try {
+        const notifTitle = `${sender?.name || 'Someone'} sent you a message`;
+        const notifBody = (media_url && !content?.trim()) ? 'Sent a photo' : (content?.trim() || '').slice(0, 100);
+        const { rows: [n] } = await db.query(
+          `INSERT INTO notifications (user_id, type, title, body, data)
+           VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+          [partnerId, 'direct_message', notifTitle, notifBody, JSON.stringify({ conversation_id: req.params.id })]
+        );
+        getIO().to(`user:${partnerId}`).emit('notification', n);
+      } catch {}
+    });
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
   }

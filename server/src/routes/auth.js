@@ -2,6 +2,7 @@ const router = require('express').Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
+const { getIO } = require('../socket');
 
 const VALID_ROLES = ['investor', 'startup', 'newbie'];
 const HOME_COMMUNITY = { investor: 'investor', startup: 'startup', newbie: 'newbie' };
@@ -96,6 +97,8 @@ router.put('/photo', require('../middleware/auth'), async (req, res) => {
       return res.status(400).json({ error: 'Please complete your profile before uploading a photo.' });
     }
     res.json({ ok: true, photo_url });
+    // Let any open page know this user's photo changed
+    getIO().to(`user:${req.user.id}`).emit('profile:photo_updated', { user_id: req.user.id, photo_url });
   } catch (err) {
     console.error('[PHOTO UPLOAD]', err.message);
     res.status(500).json({ error: 'Server error' });

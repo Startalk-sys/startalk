@@ -12,6 +12,7 @@ import {
   LayoutDashboard, GitMerge, MessageCircle, User,
   LogOut, Sun, Moon, Rocket, Bell, X, Video, Users,
   TrendingUp, Lightbulb, UserCheck, UserX, Mail, Send, MoreHorizontal,
+  MessageSquare,
 } from 'lucide-react';
 
 const baseNavLinks = [
@@ -245,20 +246,30 @@ export default function Navbar() {
           { duration: 10000, position: 'top-right' }
         );
       } else {
-        // Generic toast for likes, comments, session invites, etc.
+        // Skip message toasts if the user is already in that chat
+        if (notif.type === 'direct_message' && pathname === `/messages/direct/${notif.data?.conversation_id}`) return;
+        if (notif.type === 'group_message' && pathname === `/community/group/${notif.data?.group_id}`) return;
+
+        const Icon = (notif.type === 'direct_message' || notif.type === 'group_message')
+          ? MessageSquare
+          : Bell;
+        const dest = notif.type === 'direct_message'
+          ? `/messages/direct/${notif.data?.conversation_id}`
+          : notif.type === 'group_message'
+            ? `/community/group/${notif.data?.group_id}`
+            : notif.data?.session_id
+              ? `/session/${notif.data.session_id}`
+              : notif.data?.community
+                ? `/community/${notif.data.community}`
+                : '/notifications';
+
         toast(
           (t) => (
             <div
               className="flex items-start gap-3 min-w-[240px] cursor-pointer"
-              onClick={() => {
-                toast.dismiss(t.id);
-                if (notif.data?.session_id) router.push(`/session/${notif.data.session_id}`);
-                else if (notif.data?.conversation_id) router.push(`/messages/direct/${notif.data.conversation_id}`);
-                else if (notif.data?.community) router.push(`/community/${notif.data.community}`);
-                else router.push('/notifications');
-              }}
+              onClick={() => { toast.dismiss(t.id); router.push(dest); }}
             >
-              <Bell className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: 'var(--primary)' }} />
+              <Icon className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: 'var(--primary)' }} />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold leading-snug" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                   {notif.title}

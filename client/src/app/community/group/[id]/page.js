@@ -7,6 +7,7 @@ import { useSocket } from '@/context/SocketContext';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { ArrowLeft, Send, Image as ImageIcon, UserPlus, X, Users, Settings } from 'lucide-react';
+import MediaLightbox from '@/components/MediaLightbox';
 
 function timeAgo(d) {
   const s = (Date.now() - new Date(d)) / 1000;
@@ -16,7 +17,7 @@ function timeAgo(d) {
   return new Date(d).toLocaleDateString();
 }
 
-function ChatBubble({ msg, isMe }) {
+function ChatBubble({ msg, isMe, onMediaClick }) {
   return (
     <div className={`flex gap-2 ${isMe ? 'flex-row-reverse' : ''}`}>
       {!isMe && (
@@ -37,7 +38,9 @@ function ChatBubble({ msg, isMe }) {
           <div className="mb-1 rounded-xl overflow-hidden max-w-[220px]">
             {msg.media_url.startsWith('data:video') || msg.media_url.includes('video')
               ? <video src={msg.media_url} controls className="w-full rounded-xl" style={{ maxHeight: '180px' }} />
-              : <img src={msg.media_url} alt="media" className="w-full rounded-xl" style={{ maxHeight: '220px', objectFit: 'cover' }} />}
+              : <img src={msg.media_url} alt="media" className="w-full rounded-xl cursor-pointer"
+                  style={{ maxHeight: '220px', objectFit: 'cover' }}
+                  onClick={() => onMediaClick?.(msg.media_url)} />}
           </div>
         )}
         {msg.content && (
@@ -141,6 +144,7 @@ export default function GroupChatPage() {
   const [messages, setMessages] = useState([]);
   const [pageLoading, setPageLoading] = useState(true);
   const [showMembers, setShowMembers] = useState(false);
+  const [lightboxIdx, setLightboxIdx] = useState(null);
 
   // Add member modal
   const [showAddMember, setShowAddMember] = useState(false);
@@ -453,6 +457,20 @@ export default function GroupChatPage() {
         </div>
       )}
 
+      {/* Media lightbox */}
+      {lightboxIdx !== null && (() => {
+        const allMedia = messages.filter(m=>m.media_url && !m.media_url.startsWith('data:video')).map(m=>m.media_url);
+        return (
+          <MediaLightbox
+            media={allMedia}
+            index={lightboxIdx}
+            onClose={() => setLightboxIdx(null)}
+            onPrev={() => setLightboxIdx(i => Math.max(0, i - 1))}
+            onNext={() => setLightboxIdx(i => Math.min(allMedia.length - 1, i + 1))}
+          />
+        );
+      })()}
+
       {/* Messages */}
       <main className="flex-1 overflow-y-auto px-4 space-y-3 pb-36 md:pb-24" style={{ paddingTop: '72px' }}>
         <div className="max-w-2xl mx-auto py-4 space-y-3">
@@ -461,9 +479,13 @@ export default function GroupChatPage() {
               No messages yet — say hello!
             </p>
           )}
-          {messages.map((m) => (
-            <ChatBubble key={m.id} msg={m} isMe={m.sender_id === user.id} />
-          ))}
+          {messages.map((m) => {
+            const allMedia = messages.filter(x=>x.media_url && !x.media_url.startsWith('data:video')).map(x=>x.media_url);
+            return (
+              <ChatBubble key={m.id} msg={m} isMe={m.sender_id === user.id}
+                onMediaClick={url => setLightboxIdx(allMedia.indexOf(url))} />
+            );
+          })}
           <div ref={bottomRef} />
         </div>
       </main>

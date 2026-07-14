@@ -7,6 +7,7 @@ import { useSocket } from '@/context/SocketContext';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { Send, ArrowLeft, Video, X, Image as ImageIcon, Phone } from 'lucide-react';
+import MediaLightbox from '@/components/MediaLightbox';
 
 function timeAgo(d) {
   const s = (Date.now() - new Date(d)) / 1000;
@@ -30,6 +31,7 @@ export default function DirectChatPage() {
   const [callRoom, setCallRoom] = useState(null);
   const [callLoading, setCallLoading] = useState(false);
   const [incomingCall, setIncomingCall] = useState(null);
+  const [lightboxIdx, setLightboxIdx] = useState(null);
   const fileRef = useRef(null);
   const bottomRef = useRef(null);
 
@@ -126,6 +128,20 @@ export default function DirectChatPage() {
   return (
     <div className="page-shell flex flex-col" style={{ minHeight: '100dvh' }}>
       <Navbar />
+
+      {/* ── Media lightbox ── */}
+      {lightboxIdx !== null && (() => {
+        const allMedia = messages.filter(m=>m.media_url && !m.media_url.startsWith('data:video')).map(m=>m.media_url);
+        return (
+          <MediaLightbox
+            media={allMedia}
+            index={lightboxIdx}
+            onClose={() => setLightboxIdx(null)}
+            onPrev={() => setLightboxIdx(i => Math.max(0, i - 1))}
+            onNext={() => setLightboxIdx(i => Math.min(allMedia.length - 1, i + 1))}
+          />
+        );
+      })()}
 
       {/* ── Incoming call banner ── */}
       {incomingCall && !callRoom && (
@@ -238,7 +254,14 @@ export default function DirectChatPage() {
                     <div className="mb-1 rounded-xl overflow-hidden" style={{ maxWidth: '220px' }}>
                       {m.media_url.startsWith('data:video') || m.media_url.includes('video/')
                         ? <video src={m.media_url} controls className="w-full rounded-xl" style={{ maxHeight: '180px' }} />
-                        : <img src={m.media_url} alt="media" className="w-full rounded-xl" style={{ maxHeight: '220px', objectFit: 'cover' }} />}
+                        : <img
+                            src={m.media_url} alt="media" className="w-full rounded-xl cursor-pointer"
+                            style={{ maxHeight: '220px', objectFit: 'cover' }}
+                            onClick={() => {
+                              const allMedia = messages.filter(x=>x.media_url && !x.media_url.startsWith('data:video')).map(x=>x.media_url);
+                              setLightboxIdx(allMedia.indexOf(m.media_url));
+                            }}
+                          />}
                     </div>
                   )}
                   {m.content && (

@@ -13,6 +13,7 @@ import {
   ArrowLeft, Lock, Sparkles, Rocket, TrendingUp, Search,
   Image as ImageIcon, UserPlus,
 } from 'lucide-react';
+import MediaLightbox from '@/components/MediaLightbox';
 
 const META = {
   investor: { label:'Investor Community', icon: TrendingUp, color:'#6366f1', bg:'#eef2ff' },
@@ -214,9 +215,11 @@ function PostCard({ post, slug, onLike, onDelete }) {
       )}
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="avatar w-8 h-8 text-xs font-bold flex items-center justify-center flex-shrink-0"
+          <div className="avatar w-8 h-8 text-xs font-bold flex items-center justify-center flex-shrink-0 overflow-hidden"
             style={{ backgroundColor:'var(--primary-100)', color:'var(--primary)', fontFamily:"'Space Grotesk',sans-serif" }}>
-            {post.author_name?.[0]?.toUpperCase()||'?'}
+            {post.author_photo
+              ? <img src={post.author_photo} alt={post.author_name} className="w-full h-full object-cover" />
+              : post.author_name?.[0]?.toUpperCase()||'?'}
           </div>
           <div className="min-w-0">
             <p className="text-sm font-semibold leading-none" style={{ color:'var(--text-primary)' }}>
@@ -274,9 +277,11 @@ function PostCard({ post, slug, onLike, onDelete }) {
           : comments.length===0 ? <p className="text-xs text-center py-2" style={{color:'var(--text-muted)'}}>No comments yet.</p>
           : comments.map(c=>(
             <div key={c.id} className="flex gap-2">
-              <div className="avatar w-6 h-6 text-[10px] font-bold flex items-center justify-center flex-shrink-0"
+              <div className="avatar w-6 h-6 text-[10px] font-bold flex items-center justify-center flex-shrink-0 overflow-hidden"
                 style={{ backgroundColor:'var(--surface)', color:'var(--text-muted)' }}>
-                {c.author_name?.[0]?.toUpperCase()||'?'}
+                {c.author_photo
+                  ? <img src={c.author_photo} alt={c.author_name} className="w-full h-full object-cover" />
+                  : c.author_name?.[0]?.toUpperCase()||'?'}
               </div>
               <div className="flex-1 rounded-xl px-3 py-1.5" style={{backgroundColor:'var(--surface)'}}>
                 <div className="flex items-center justify-between">
@@ -308,7 +313,7 @@ function PostCard({ post, slug, onLike, onDelete }) {
 }
 
 // ── Chat Bubble ───────────────────────────────────────────────────
-function ChatBubble({ msg, isMe }) {
+function ChatBubble({ msg, isMe, onMediaClick }) {
   return (
     <div className={`flex gap-2 ${isMe?'flex-row-reverse':''}`}>
       {!isMe&&(
@@ -332,9 +337,11 @@ function ChatBubble({ msg, isMe }) {
             borderBottomLeftRadius: isMe?undefined:4,
           }}>
           {msg.media_url && (
-            <img src={msg.media_url} alt="media"
-              className="max-w-[220px] max-h-[200px] object-cover block cursor-pointer"
-              onClick={()=>window.open(msg.media_url,'_blank')} />
+            msg.media_url.startsWith('data:video') || msg.media_url.includes('video/')
+              ? <video src={msg.media_url} controls className="max-w-[220px] max-h-[200px] block" />
+              : <img src={msg.media_url} alt="media"
+                  className="max-w-[220px] max-h-[200px] object-cover block cursor-pointer"
+                  onClick={() => onMediaClick?.(msg.media_url)} />
           )}
           {msg.content && (
             <p className="px-3 py-2 text-sm" style={{ color: isMe?'#fff':'var(--text-primary)' }}>
@@ -562,6 +569,7 @@ function GroupChatPanel({ group, myUserId, socket, onStartCall, onClose, communi
   const [messages, setMessages]         = useState([]);
   const [showAddMember, setShowAddMember] = useState(false);
   const [groupMembers, setGroupMembers] = useState(group.members||[]);
+  const [lightboxIdx, setLightboxIdx]   = useState(null);
   const bottomRef = useRef(null);
 
   useEffect(() => {
@@ -617,11 +625,29 @@ function GroupChatPanel({ group, myUserId, socket, onStartCall, onClose, communi
           <Phone className="w-4 h-4" style={{color:'var(--primary)'}}/>
         </button>
       </div>
+      {lightboxIdx !== null && (() => {
+        const allMedia = messages.filter(m=>m.media_url).map(m=>m.media_url);
+        return (
+          <MediaLightbox
+            media={allMedia}
+            index={lightboxIdx}
+            onClose={()=>setLightboxIdx(null)}
+            onPrev={()=>setLightboxIdx(i=>Math.max(0,i-1))}
+            onNext={()=>setLightboxIdx(i=>Math.min(allMedia.length-1,i+1))}
+          />
+        );
+      })()}
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
         {messages.length===0&&(
           <p className="text-xs text-center py-8" style={{color:'var(--text-muted)'}}>No messages yet. Say hello!</p>
         )}
-        {messages.map(m=><ChatBubble key={m.id} msg={m} isMe={m.sender_id===myUserId}/>)}
+        {messages.map(m=>{
+          const allMedia = messages.filter(x=>x.media_url).map(x=>x.media_url);
+          return (
+            <ChatBubble key={m.id} msg={m} isMe={m.sender_id===myUserId}
+              onMediaClick={url=>setLightboxIdx(allMedia.indexOf(url))} />
+          );
+        })}
         <div ref={bottomRef}/>
       </div>
       <ChatInput placeholder="Message group…" onSend={handleSend}/>
@@ -650,6 +676,7 @@ export default function CommunityPage() {
   const [showGroupsDrawer, setShowGroupsDrawer]   = useState(false);
   const [activeCall, setActiveCall]     = useState(null);
   const [incomingCall, setIncomingCall] = useState(null);
+  const [chatLightboxIdx, setChatLightboxIdx] = useState(null);
 
   const chatBottomRef = useRef(null);
   const validSlugs = ['investor','startup','newbie'];
@@ -913,15 +940,31 @@ export default function CommunityPage() {
         {/* CHAT TAB — full width */}
         {tab==='chat'&&(
           <div className="card flex flex-col" style={{height:'calc(100vh - 260px)',minHeight:'400px'}}>
+            {chatLightboxIdx !== null && (() => {
+              const allMedia = chatMsgs.filter(m=>m.media_url).map(m=>m.media_url);
+              return (
+                <MediaLightbox
+                  media={allMedia}
+                  index={chatLightboxIdx}
+                  onClose={()=>setChatLightboxIdx(null)}
+                  onPrev={()=>setChatLightboxIdx(i=>Math.max(0,i-1))}
+                  onNext={()=>setChatLightboxIdx(i=>Math.min(allMedia.length-1,i+1))}
+                />
+              );
+            })()}
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
               {chatMsgs.length===0&&(
                 <p className="text-xs text-center py-8" style={{color:'var(--text-muted)'}}>
                   No messages yet. Say hello!
                 </p>
               )}
-              {chatMsgs.map(m=>(
-                <ChatBubble key={m.id} msg={m} isMe={m.sender_id===user.id}/>
-              ))}
+              {chatMsgs.map(m=>{
+                const allMedia = chatMsgs.filter(x=>x.media_url).map(x=>x.media_url);
+                return (
+                  <ChatBubble key={m.id} msg={m} isMe={m.sender_id===user.id}
+                    onMediaClick={url=>setChatLightboxIdx(allMedia.indexOf(url))} />
+                );
+              })}
               <div ref={chatBottomRef}/>
             </div>
             <ChatInput placeholder={`Message ${meta.label}…`} onSend={handleChatSend}/>

@@ -254,6 +254,7 @@ router.get('/:slug/posts', auth, requireMember, async (req, res) => {
          u.role AS author_role,
          COALESCE(ip.name,sp.name,np.name) AS author_name,
          COALESCE(ip.firm,sp.industry,np.skills) AS author_detail,
+         COALESCE(ip.photo_url,sp.photo_url,np.photo_url) AS author_photo,
          hm.community AS author_home_community,
          (SELECT COUNT(*)::int FROM community_likes cl WHERE cl.post_id=cp.id) AS likes,
          EXISTS(SELECT 1 FROM community_likes cl WHERE cl.post_id=cp.id AND cl.user_id=$3) AS liked,
@@ -406,6 +407,7 @@ router.get('/:slug/posts/:id/comments', auth, requireMember, async (req, res) =>
       `SELECT cc.id, cc.body, cc.created_at,
          cc.author_id=$2 AS is_mine,
          COALESCE(ip.name,sp.name,np.name) AS author_name,
+         COALESCE(ip.photo_url,sp.photo_url,np.photo_url) AS author_photo,
          hm.community AS home_community
        FROM community_comments cc
        JOIN users u ON u.id=cc.author_id
@@ -434,6 +436,14 @@ router.post('/:slug/posts/:id/comments', auth, requireMember, async (req, res) =
       [req.params.id, req.user.id, body.trim()]
     );
     const name = await senderName(req.user.id);
+    const { rows: [cph] } = await db.query(
+      `SELECT COALESCE(ip.photo_url,sp.photo_url,np.photo_url) AS photo
+       FROM users u
+       LEFT JOIN investor_profiles ip ON ip.user_id=u.id
+       LEFT JOIN startup_profiles  sp ON sp.user_id=u.id
+       LEFT JOIN newbie_profiles   np ON np.user_id=u.id
+       WHERE u.id=$1`, [req.user.id]
+    );
 
     // notify post author (if not self-comment)
     const { rows: [post] } = await db.query(
@@ -449,7 +459,7 @@ router.post('/:slug/posts/:id/comments', auth, requireMember, async (req, res) =
       );
     }
 
-    res.status(201).json({ ...c, author_name: name, is_mine: true });
+    res.status(201).json({ ...c, author_name: name, author_photo: cph?.photo || null, is_mine: true });
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
   }
@@ -710,6 +720,23 @@ router.post('/groups/:id/chat', auth, async (req, res) => {
     const full = { ...msg, sender_id: req.user.id, sender_name: name, media_url: msg.media_url, sender_photo: ph?.sender_photo || null, ...hm };
     getIO().to(`group:${req.params.id}`).emit('community:message', { group_id: req.params.id, message: full });
     res.status(201).json(full);
+
+    // Notify all other group members (non-blocking)
+    setImmediate(async () => {
+      try {
+        const { rows: [grp] } = await db.query(`SELECT name FROM private_groups WHERE id=$1`, [req.params.id]);
+        const { rows: members } = await db.query(
+          `SELECT user_id FROM group_members WHERE group_id=$1 AND user_id != $2`,
+          [req.params.id, req.user.id]
+        );
+        const notifTitle = (media_url && !content?.trim())
+          ? `${name} sent a photo in ${grp?.name || 'a group'}`
+          : `${name} in ${grp?.name || 'a group'}: ${(content?.trim() || '').slice(0, 60)}`;
+        for (const { user_id } of members) {
+          await createNotification(user_id, 'group_message', notifTitle, '', { group_id: req.params.id });
+        }
+      } catch {}
+    });
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
   }
