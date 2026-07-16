@@ -6,28 +6,28 @@
 
 /* ─── CSS Variables ─────────────────────────────────────────── */
 :root {
-  /* Light — clean neutral white, blue only on interactions */
-  --bg:             #F5F6F8;
-  --surface:        #FAFBFC;
+  /* Light — fully neutral, blue only on buttons/focus/active */
+  --bg:             #F4F5F7;
+  --surface:        #FAFAFA;
   --card:           #FFFFFF;
-  --border:         #E4E6EC;
-  --divider:        #D0D4DE;
+  --border:         #E5E7EB;
+  --divider:        #D1D5DB;
   --text-primary:   #111318;
   --text-secondary: #6B7280;
-  --text-muted:     #A8B0C0;
+  --text-muted:     #9CA3AF;
   --primary:        #2E5FD9;
   --primary-light:  #4E7FFF;
-  --primary-50:     rgba(46,95,217,0.07);
-  --primary-100:    rgba(46,95,217,0.14);
+  --primary-50:     rgba(46,95,217,0.06);
+  --primary-100:    rgba(46,95,217,0.12);
   --secondary:      #1A3FA8;
-  --secondary-100:  rgba(26,63,168,0.10);
+  --secondary-100:  rgba(26,63,168,0.08);
   --gold:           #C89A20;
-  --gold-100:       rgba(200,154,32,0.12);
+  --gold-100:       rgba(200,154,32,0.10);
   --success:        #16A34A;
   --nav-bg:         #FFFFFF;
   --shadow-card:    0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
-  --shadow-hover:   0 6px 20px rgba(0,0,0,0.10);
-  --shadow-btn:     0 2px 12px rgba(46,95,217,0.38);
+  --shadow-hover:   0 6px 20px rgba(0,0,0,0.09);
+  --shadow-btn:     0 2px 12px rgba(46,95,217,0.35);
   --transition:     250ms ease;
   --bg-gradient:    none;
   --grid-line:      rgba(0,0,0,0.0);
