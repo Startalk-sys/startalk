@@ -6,7 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationsContext';
 import {
   Bell, Heart, MessageCircle, Video, UserCheck, Users,
-  CheckCheck, ArrowLeft, Sparkles,
+  CheckCheck, CheckCircle, ArrowLeft, Sparkles,
 } from 'lucide-react';
 
 function timeAgo(d) {
