@@ -376,17 +376,34 @@ export default function Navbar() {
         </div>
       </aside>
 
-      {/* ── Mobile: fixed bottom nav ── */}
+      {/* ── Mobile: floating pill bottom nav (matches the crypto wallet photo) ── */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-50 border-t flex items-center justify-around px-2"
-        style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', height: '60px' }}
+        className="md:hidden fixed bottom-3 left-3 right-3 z-50 flex items-center justify-around px-1 rounded-2xl"
+        style={{
+          backgroundColor: 'var(--nav-bg)',
+          border: '1px solid var(--border)',
+          height: '62px',
+          boxShadow: '0 8px 32px rgba(0,0,0,0.35)',
+        }}
       >
         {navLinks.map(({ href, label, icon: Icon }) => {
           const active = pathname.startsWith(href);
           return (
-            <Link key={href} href={href} className="flex flex-col items-center gap-0.5 px-3 py-1">
-              <Icon className="w-5 h-5" style={{ color: active ? 'var(--primary)' : 'var(--text-muted)' }} />
-              <span className="text-[10px] font-medium" style={{ color: active ? 'var(--primary)' : 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>
+            <Link
+              key={href}
+              href={href}
+              className="flex flex-col items-center gap-0.5 flex-1 py-2"
+            >
+              <div
+                className="flex items-center justify-center w-8 h-7 rounded-lg mb-0.5"
+                style={{ backgroundColor: active ? 'var(--primary-50)' : 'transparent' }}
+              >
+                <Icon className="w-[18px] h-[18px]" style={{ color: active ? 'var(--primary)' : 'var(--text-muted)' }} />
+              </div>
+              <span
+                className="text-[9px] font-semibold"
+                style={{ color: active ? 'var(--primary)' : 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}
+              >
                 {label}
               </span>
             </Link>
@@ -394,44 +411,47 @@ export default function Navbar() {
         })}
 
         {/* Mobile bell */}
-        <Link href="/notifications" className="flex flex-col items-center gap-0.5 px-3 py-1 relative">
-          <div className="relative">
-            <Bell className="w-5 h-5" style={{ color: unreadCount > 0 ? 'var(--primary)' : 'var(--text-muted)' }} />
+        <Link href="/notifications" className="flex flex-col items-center gap-0.5 flex-1 py-2">
+          <div
+            className="flex items-center justify-center w-8 h-7 rounded-lg mb-0.5 relative"
+            style={{ backgroundColor: pathname.startsWith('/notifications') ? 'var(--primary-50)' : 'transparent' }}
+          >
+            <Bell className="w-[18px] h-[18px]" style={{ color: pathname.startsWith('/notifications') || unreadCount > 0 ? 'var(--primary)' : 'var(--text-muted)' }} />
             {unreadCount > 0 && (
               <span
-                className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full text-white text-[9px] font-bold flex items-center justify-center"
+                className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full text-white text-[8px] font-bold flex items-center justify-center"
                 style={{ backgroundColor: 'var(--primary)' }}
               >
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
           </div>
-          <span className="text-[10px] font-medium" style={{ color: pathname.startsWith('/notifications') ? 'var(--primary)' : 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>Alerts</span>
+          <span className="text-[9px] font-semibold" style={{ color: pathname.startsWith('/notifications') ? 'var(--primary)' : 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>Alerts</span>
         </Link>
 
-        {/* More menu — Theme / Contact / Logout */}
-        <div className="relative">
+        {/* More menu */}
+        <div className="relative flex-1 flex flex-col items-center">
           {showMoreMenu && (
             <div
-              className="absolute bottom-full right-0 mb-2 rounded-xl shadow-modal overflow-hidden"
-              style={{ backgroundColor: 'var(--card)', border: '1px solid var(--border)', minWidth: '160px' }}
+              className="absolute bottom-full right-0 mb-2 rounded-2xl overflow-hidden"
+              style={{ backgroundColor: 'var(--nav-bg)', border: '1px solid var(--border)', minWidth: '168px', boxShadow: '0 8px 32px rgba(0,0,0,0.4)' }}
             >
               <button onClick={() => { toggle(); setShowMoreMenu(false); }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors"
+                className="w-full flex items-center gap-3 px-4 py-3 text-sm"
                 style={{ color: 'var(--text-primary)', fontFamily: "'DM Sans', sans-serif" }}
               >
                 {theme === 'dark' ? <Sun className="w-4 h-4 flex-shrink-0" /> : <Moon className="w-4 h-4 flex-shrink-0" />}
                 {theme === 'dark' ? 'Light mode' : 'Dark mode'}
               </button>
               <button onClick={() => { setShowContact(true); setShowMoreMenu(false); }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors border-t"
+                className="w-full flex items-center gap-3 px-4 py-3 text-sm border-t"
                 style={{ color: 'var(--text-primary)', fontFamily: "'DM Sans', sans-serif", borderColor: 'var(--border)' }}
               >
                 <Mail className="w-4 h-4 flex-shrink-0" /> Contact Us
               </button>
               <button onClick={handleLogout}
-                className="w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors border-t"
-                style={{ color: '#dc2626', fontFamily: "'DM Sans', sans-serif", borderColor: 'var(--border)' }}
+                className="w-full flex items-center gap-3 px-4 py-3 text-sm border-t"
+                style={{ color: '#ef4444', fontFamily: "'DM Sans', sans-serif", borderColor: 'var(--border)' }}
               >
                 <LogOut className="w-4 h-4 flex-shrink-0" /> Log out
               </button>
@@ -439,10 +459,15 @@ export default function Navbar() {
           )}
           <button
             onClick={() => setShowMoreMenu((v) => !v)}
-            className="flex flex-col items-center gap-0.5 px-3 py-1"
+            className="flex flex-col items-center gap-0.5 w-full py-2"
           >
-            <MoreHorizontal className="w-5 h-5" style={{ color: showMoreMenu ? 'var(--primary)' : 'var(--text-muted)' }} />
-            <span className="text-[10px] font-medium" style={{ color: showMoreMenu ? 'var(--primary)' : 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>More</span>
+            <div
+              className="flex items-center justify-center w-8 h-7 rounded-lg mb-0.5"
+              style={{ backgroundColor: showMoreMenu ? 'var(--primary-50)' : 'transparent' }}
+            >
+              <MoreHorizontal className="w-[18px] h-[18px]" style={{ color: showMoreMenu ? 'var(--primary)' : 'var(--text-muted)' }} />
+            </div>
+            <span className="text-[9px] font-semibold" style={{ color: showMoreMenu ? 'var(--primary)' : 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>More</span>
           </button>
         </div>
       </nav>

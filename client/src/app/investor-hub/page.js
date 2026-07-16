@@ -37,7 +37,7 @@ function StarDisplay({ value }) {
     <span className="flex gap-0.5 items-center">
       {[1,2,3,4,5].map(i => (
         <Star key={i} className="w-3 h-3"
-          style={{ fill: i <= value ? '#E8400C':'transparent', color: i <= value ? '#E8400C':'var(--border)' }} />
+          style={{ fill: i <= value ? 'var(--primary)':'transparent', color: i <= value ? 'var(--primary)':'var(--border)' }} />
       ))}
     </span>
   );
@@ -349,8 +349,8 @@ function PostCard({ post, onLike, onDelete, onEdit }) {
       <div className="flex items-center gap-4 mt-4 pt-3" style={{ borderTop: '1px solid var(--border)' }}>
         <button onClick={() => onLike(post.id)}
           className="flex items-center gap-1.5 text-sm transition-colors"
-          style={{ color: post.liked ? '#E8400C' : 'var(--text-muted)' }}>
-          <Heart className="w-4 h-4" style={{ fill: post.liked ? '#E8400C' : 'transparent' }} />
+          style={{ color: post.liked ? 'var(--primary)' : 'var(--text-muted)' }}>
+          <Heart className="w-4 h-4" style={{ fill: post.liked ? 'var(--primary)' : 'transparent' }} />
           {post.likes > 0 && <span className="text-xs font-semibold">{post.likes}</span>}
           Like
         </button>
@@ -480,7 +480,7 @@ function InvestorsTab() {
                 </div>
                 {inv.cumulative_score != null && (
                   <div className="ml-auto flex items-center gap-1 flex-shrink-0">
-                    <Star className="w-3.5 h-3.5" style={{ fill:'#E8400C', color:'#E8400C' }} />
+                    <Star className="w-3.5 h-3.5" style={{ fill:'var(--primary)', color:'var(--primary)' }} />
                     <span className="text-xs font-bold" style={{ color:'var(--primary)' }}>{inv.cumulative_score}</span>
                   </div>
                 )}
@@ -897,7 +897,7 @@ export default function InvestorHubPage() {
               {label}
               {id === 'meetings' && pendingMeetings > 0 && (
                 <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full text-xs font-bold flex items-center justify-center"
-                  style={{ backgroundColor: '#E8400C', color: '#fff' }}>
+                  style={{ backgroundColor: 'var(--primary)', color: '#fff' }}>
                   {pendingMeetings}
                 </span>
               )}

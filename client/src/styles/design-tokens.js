@@ -9,29 +9,29 @@ const tokens = {
   colors: {
     // --- Brand ---
     primary: {
-      DEFAULT: '#E8400C',   // Rocket Red
-      50:  '#FFF1EC',
-      100: '#FFD9CC',
-      200: '#FFB299',
-      300: '#FF8C66',
-      400: '#FF6633',
-      500: '#E8400C',       // main
-      600: '#C23309',
-      700: '#9B2707',
-      800: '#741C05',
-      900: '#4D1203',
+      DEFAULT: '#3B6FF5',   // Midnight Capital Blue
+      50:  '#EEF4FF',
+      100: '#DBEAFF',
+      200: '#BACED8',
+      300: '#8AADFF',
+      400: '#6090FF',
+      500: '#3B6FF5',       // main
+      600: '#2A57D9',
+      700: '#1E40B0',
+      800: '#142D88',
+      900: '#0C1E60',
     },
 
-    // --- Secondary (Light Red accent) ---
+    // --- Secondary (Light Blue accent) ---
     secondary: {
-      DEFAULT: '#FF6B47',   // Lighter, warmer red
-      50:  '#FFF4F1',
-      100: '#FFE4DC',
-      200: '#FFC4B3',
-      300: '#FFA38A',
-      400: '#FF8C73',
-      500: '#FF6B47',       // main
-      600: '#E8400C',       // bleeds into primary at dark end
+      DEFAULT: '#6090FF',   // Lighter blue accent
+      50:  '#F0F5FF',
+      100: '#E0EDFF',
+      200: '#C0D9FF',
+      300: '#96BBFF',
+      400: '#6090FF',
+      500: '#6090FF',       // main
+      600: '#3B6FF5',       // bleeds into primary at dark end
     },
 
     // --- Neutrals (light mode) ---
@@ -128,12 +128,12 @@ const tokens = {
   shadows: {
     // Light mode
     card:   '0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04)',
-    cardHover: '0 4px 16px rgba(232,64,12,0.12), 0 2px 6px rgba(0,0,0,0.06)',
+    cardHover: '0 4px 16px rgba(59,111,245,0.12), 0 2px 6px rgba(0,0,0,0.06)',
     modal:  '0 20px 60px rgba(0,0,0,0.15)',
-    button: '0 2px 8px rgba(232,64,12,0.35)',
+    button: '0 2px 8px rgba(59,111,245,0.35)',
     // Dark mode
     cardDark: '0 1px 3px rgba(0,0,0,0.4)',
-    cardHoverDark: '0 4px 20px rgba(232,64,12,0.2)',
+    cardHoverDark: '0 4px 20px rgba(59,111,245,0.2)',
   },
 
   // Instagram-style layout constants

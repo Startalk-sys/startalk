@@ -501,7 +501,7 @@ export default function GroupChatPage() {
       </main>
 
       {/* Input — fixed above mobile navbar */}
-      <div className="fixed bottom-[60px] md:bottom-0 md:left-[245px] left-0 right-0">
+      <div className="fixed bottom-[82px] md:bottom-0 md:left-[245px] left-0 right-0">
         <ChatInput onSend={handleSend} />
       </div>
     </div>

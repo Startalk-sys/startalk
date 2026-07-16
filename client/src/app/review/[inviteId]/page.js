@@ -37,8 +37,8 @@ function StarRating({ value, onChange }) {
           <Star
             className="w-7 h-7"
             style={{
-              fill:   (hovered || value) >= star ? '#E8400C' : 'transparent',
-              color:  (hovered || value) >= star ? '#E8400C' : 'var(--border)',
+              fill:   (hovered || value) >= star ? 'var(--primary)' : 'transparent',
+              color:  (hovered || value) >= star ? 'var(--primary)' : 'var(--border)',
               transition: 'all 0.15s',
             }}
           />

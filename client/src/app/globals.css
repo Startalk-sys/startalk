@@ -6,37 +6,61 @@
 
 /* ─── CSS Variables ─────────────────────────────────────────── */
 :root {
-  --bg:             #FFFFFF;
-  --surface:        #FAFAFA;
+  /* Light — soft blue-white, professional, easy on the eyes */
+  --bg:             #F0F4FB;
+  --surface:        #F8FAFD;
   --card:           #FFFFFF;
-  --border:         #EFEFEF;
-  --divider:        #DBDBDB;
-  --text-primary:   #111111;
-  --text-secondary: #737373;
-  --text-muted:     #C7C7C7;
-  --primary:        #E8400C;
-  --primary-light:  #FF6B47;
-  --primary-50:     #FFF1EC;
-  --primary-100:    #FFD9CC;
-  --secondary:      #FF6B47;
-  --secondary-100:  #FFE4DC;
-  --shadow-card:    0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
-  --shadow-hover:   0 4px 16px rgba(232,64,12,0.12), 0 2px 6px rgba(0,0,0,0.06);
-  --shadow-btn:     0 2px 8px rgba(232,64,12,0.35);
+  --border:         #DDE4F0;
+  --divider:        #C8D4E8;
+  --text-primary:   #0D1526;
+  --text-secondary: #5A6A90;
+  --text-muted:     #A0AECE;
+  --primary:        #2E5FD9;
+  --primary-light:  #4E7FFF;
+  --primary-50:     rgba(46,95,217,0.07);
+  --primary-100:    rgba(46,95,217,0.14);
+  --secondary:      #1A3FA8;
+  --secondary-100:  rgba(26,63,168,0.10);
+  --gold:           #C89A20;
+  --gold-100:       rgba(200,154,32,0.12);
+  --success:        #16A34A;
+  --nav-bg:         #FFFFFF;
+  --shadow-card:    0 1px 4px rgba(14,30,80,0.07), 0 1px 2px rgba(14,30,80,0.04);
+  --shadow-hover:   0 6px 24px rgba(46,95,217,0.14);
+  --shadow-btn:     0 2px 12px rgba(46,95,217,0.38);
   --transition:     250ms ease;
+  --bg-gradient:    radial-gradient(ellipse 90% 45% at 50% 0%, rgba(60,100,240,0.1) 0%, transparent 70%);
+  --grid-line:      rgba(46,95,217,0.04);
 }
 
 .dark {
-  --bg:             #0A0A0A;
-  --surface:        #121212;
-  --card:           #1E1E1E;
-  --border:         #2A2A2A;
-  --divider:        #333333;
-  --text-primary:   #F5F5F5;
-  --text-secondary: #A8A8A8;
-  --text-muted:     #555555;
-  --shadow-card:    0 1px 3px rgba(0,0,0,0.4);
-  --shadow-hover:   0 4px 20px rgba(232,64,12,0.2);
+  /* Midnight Capital — dark navy, blue accents, gold badges, mid-contrast */
+  --bg:             #080E1C;
+  --surface:        #0D1428;
+  --card:           #111D35;
+  --border:         rgba(160,185,255,0.09);
+  --divider:        rgba(160,185,255,0.06);
+  --text-primary:   #D8E2F8;
+  --text-secondary: #526080;
+  --text-muted:     #2C3A58;
+  --primary:        #3B6FF5;
+  --primary-light:  #6090FF;
+  --primary-50:     rgba(59,111,245,0.10);
+  --primary-100:    rgba(59,111,245,0.20);
+  --secondary:      #1A3FA8;
+  --secondary-100:  rgba(26,63,168,0.18);
+  --gold:           #D4A830;
+  --gold-100:       rgba(212,168,48,0.14);
+  --success:        #22C55E;
+  --nav-bg:         #0A1020;
+  --shadow-card:    0 1px 4px rgba(0,0,0,0.5), 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-hover:   0 6px 28px rgba(59,111,245,0.18);
+  --shadow-btn:     0 2px 14px rgba(59,111,245,0.48);
+  /* Soft blue glow from top — professional, not harsh */
+  --bg-gradient:
+    radial-gradient(ellipse 85% 45% at 50% -5%, rgba(50,90,240,0.20) 0%, transparent 65%),
+    radial-gradient(ellipse 50% 35% at 5%  95%, rgba(30,60,180,0.12) 0%, transparent 55%);
+  --grid-line:      rgba(100,140,255,0.035);
 }
 
 /* ─── Base ──────────────────────────────────────────────────── */
@@ -46,8 +70,17 @@
     transition-duration: 200ms;
   }
 
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+
   body {
     background-color: var(--bg);
+    background-image:
+      var(--bg-gradient),
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: auto, 48px 48px, 48px 48px;
+    background-attachment: fixed;
     color: var(--text-primary);
     font-family: 'DM Sans', sans-serif;
     @apply antialiased;
@@ -67,12 +100,11 @@
 /* ─── Components ────────────────────────────────────────────── */
 @layer components {
 
-  /* Buttons */
+  /* Primary button — solid blue */
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 px-4 py-2
-           font-semibold rounded-md text-white
-           disabled:opacity-50 disabled:cursor-not-allowed
-           active:scale-95;
+           font-semibold rounded-xl text-white
+           disabled:opacity-50 disabled:cursor-not-allowed active:scale-95;
     background-color: var(--primary);
     box-shadow: var(--shadow-btn);
     font-family: 'DM Sans', sans-serif;
@@ -80,14 +112,14 @@
   }
   .btn-primary:hover:not(:disabled) {
     background-color: var(--primary-light);
-    box-shadow: 0 4px 16px rgba(232,64,12,0.45);
+    box-shadow: 0 4px 20px rgba(59,111,245,0.52);
   }
 
+  /* Secondary button */
   .btn-secondary {
     @apply inline-flex items-center justify-center gap-2 px-4 py-2
-           font-semibold rounded-md
-           disabled:opacity-50 disabled:cursor-not-allowed
-           active:scale-95;
+           font-semibold rounded-xl
+           disabled:opacity-50 disabled:cursor-not-allowed active:scale-95;
     background-color: var(--card);
     color: var(--text-primary);
     border: 1px solid var(--border);
@@ -99,38 +131,69 @@
     color: var(--primary);
   }
 
+  /* Ghost button */
   .btn-ghost {
     @apply inline-flex items-center justify-center gap-2 px-3 py-2
-           font-medium rounded-md text-sm
+           font-medium rounded-xl text-sm
            disabled:opacity-50 disabled:cursor-not-allowed;
     color: var(--text-secondary);
     transition: background-color var(--transition), color var(--transition);
   }
   .btn-ghost:hover {
+    background-color: var(--primary-50);
+    color: var(--text-primary);
+  }
+
+  /* Pill action button */
+  .btn-pill {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5
+           font-medium rounded-full text-sm
+           disabled:opacity-50 disabled:cursor-not-allowed active:scale-95;
     background-color: var(--surface);
     color: var(--text-primary);
+    border: 1px solid var(--border);
+    font-family: 'DM Sans', sans-serif;
+    transition: background-color var(--transition), border-color var(--transition), transform 150ms ease;
+  }
+  .btn-pill:hover:not(:disabled) {
+    border-color: var(--primary);
+    color: var(--primary);
+    background-color: var(--primary-50);
+  }
+
+  /* Circle icon button */
+  .btn-circle {
+    @apply inline-flex items-center justify-center rounded-full
+           disabled:opacity-50 disabled:cursor-not-allowed active:scale-95;
+    width: 44px; height: 44px;
+    background-color: var(--surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    transition: background-color var(--transition), border-color var(--transition);
+  }
+  .btn-circle:hover:not(:disabled) {
+    border-color: var(--primary);
+    color: var(--primary);
   }
 
   /* Inputs */
   .input {
-    @apply w-full px-3 py-2.5 text-sm rounded-md outline-none;
+    @apply w-full px-3 py-2.5 text-sm rounded-xl outline-none;
     background-color: var(--surface);
     border: 1px solid var(--border);
     color: var(--text-primary);
     font-family: 'DM Sans', sans-serif;
     transition: border-color var(--transition), box-shadow var(--transition);
   }
-  .input::placeholder {
-    color: var(--text-muted);
-  }
+  .input::placeholder { color: var(--text-muted); }
   .input:focus {
     border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(232,64,12,0.12);
+    box-shadow: 0 0 0 3px rgba(59,111,245,0.13);
   }
 
-  /* Cards */
+  /* Base card */
   .card {
-    @apply rounded-xl p-5;
+    @apply rounded-2xl p-5;
     background-color: var(--card);
     border: 1px solid var(--border);
     box-shadow: var(--shadow-card);
@@ -138,10 +201,33 @@
   }
   .card-hover:hover {
     box-shadow: var(--shadow-hover);
-    border-color: var(--secondary-100);
+    border-color: rgba(59,111,245,0.28);
   }
 
-  /* Badges / Pills */
+  /* Gradient card — dark navy with blue tint */
+  .card-gradient {
+    @apply rounded-2xl p-5;
+    background: linear-gradient(135deg, #0E1E48 0%, #0A1630 50%, #080F22 100%);
+    border: 1px solid rgba(59,111,245,0.2);
+    box-shadow: 0 4px 24px rgba(30,60,200,0.18);
+  }
+
+  /* Strong gradient — blue hero card */
+  .card-gradient-strong {
+    @apply rounded-2xl p-5;
+    background: linear-gradient(135deg, #1A3FA8 0%, #2558D8 55%, #1430A0 100%);
+    border: 1px solid rgba(96,144,255,0.3);
+  }
+
+  /* Gold verified badge — the signature of Midnight Capital */
+  .badge-gold {
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold;
+    background-color: var(--gold-100);
+    color: var(--gold);
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  /* Badges */
   .badge {
     @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold;
     font-family: 'DM Sans', sans-serif;
@@ -155,13 +241,14 @@
     color: var(--primary-light);
   }
   .badge-success {
-    @apply bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300;
+    background-color: rgba(34,197,94,0.12);
+    color: var(--success);
   }
   .badge-warning {
-    @apply bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300;
+    @apply bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400;
   }
   .badge-error {
-    @apply bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300;
+    @apply bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400;
   }
 
   /* Divider */
@@ -178,34 +265,32 @@
     color: var(--primary);
   }
 
-  /* Instagram-style nav item */
+  /* Desktop sidebar nav item */
   .nav-item {
-    @apply flex items-center gap-3 px-3 py-2.5 rounded-lg w-full
+    @apply flex items-center gap-3 px-3 py-2.5 rounded-xl w-full
            text-sm font-medium cursor-pointer;
     color: var(--text-secondary);
     transition: background-color var(--transition), color var(--transition);
   }
   .nav-item:hover {
-    background-color: var(--surface);
+    background-color: var(--primary-50);
     color: var(--text-primary);
   }
   .nav-item.active {
     color: var(--primary);
     font-weight: 700;
     background-color: var(--primary-50);
+    border-left: 2px solid var(--primary);
   }
-  .nav-item.active svg {
-    color: var(--primary);
-  }
+  .nav-item.active svg { color: var(--primary); }
 
-  /* Page shell — accounts for sidebar */
+  /* Page shell */
   .page-shell {
     @apply min-h-screen;
-    background-color: var(--bg);
+    background-color: transparent;
     padding-left: 0;
-    padding-bottom: 60px; /* mobile bottom nav */
+    padding-bottom: 82px;
   }
-
   @media (min-width: 768px) {
     .page-shell {
       padding-left: 245px;
@@ -215,7 +300,7 @@
 
   /* Skeleton loader */
   .skeleton {
-    @apply rounded-lg animate-pulse;
+    @apply rounded-xl animate-pulse;
     background-color: var(--border);
   }
 }

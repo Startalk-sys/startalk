@@ -188,7 +188,7 @@ function ProfileCard({ user, myProfile, onEdit }) {
             </span>
           )}
           {isInvestor && status === 'verified' && (
-            <span className="badge badge-success inline-flex items-center gap-1">
+            <span className="badge badge-gold inline-flex items-center gap-1">
               <CheckCircle className="w-3 h-3" /> Verified Investor
             </span>
           )}
@@ -201,7 +201,7 @@ function ProfileCard({ user, myProfile, onEdit }) {
           {/* Cumulative score badge */}
           {myProfile?.cumulative_score != null && (
             <div className="flex items-center gap-1.5 mt-1">
-              <Star className="w-3.5 h-3.5" style={{ fill: '#E8400C', color: '#E8400C' }} />
+              <Star className="w-3.5 h-3.5" style={{ fill: 'var(--primary)', color: 'var(--primary)' }} />
               <span className="text-xs font-bold" style={{ color: 'var(--primary)' }}>
                 {myProfile.cumulative_score}/100
               </span>
@@ -325,8 +325,8 @@ function StarDisplay({ value, max = 5 }) {
           key={i}
           className="w-3.5 h-3.5"
           style={{
-            fill: i < value ? '#E8400C' : 'transparent',
-            color: i < value ? '#E8400C' : 'var(--border)',
+            fill: i < value ? 'var(--primary)' : 'transparent',
+            color: i < value ? 'var(--primary)' : 'var(--border)',
           }}
         />
       ))}

@@ -19,7 +19,7 @@ function timeAgo(d) {
 
 function notifIcon(type) {
   switch (type) {
-    case 'community_like':    return { Icon: Heart,       bg: '#fef2f2', color: '#E8400C' };
+    case 'community_like':    return { Icon: Heart,       bg: '#fef2f2', color: 'var(--primary)' };
     case 'community_comment': return { Icon: MessageCircle, bg: '#eff6ff', color: '#3b82f6' };
     case 'connection_request':
     case 'connect_request_investor': return { Icon: UserCheck, bg: '#f0fdf4', color: '#16a34a' };

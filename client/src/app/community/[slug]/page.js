@@ -18,7 +18,7 @@ import { compressImage } from '@/lib/compressImage';
 
 const META = {
   investor: { label:'Investor Community', icon: TrendingUp, color:'#6366f1', bg:'#eef2ff' },
-  startup:  { label:'Startup Community',  icon: Rocket,     color:'#E8400C', bg:'#fff5f0' },
+  startup:  { label:'Startup Community',  icon: Rocket,     color:'var(--primary)', bg:'#fff5f0' },
   newbie:   { label:'Newbie Community',   icon: Sparkles,   color:'#059669', bg:'#ecfdf5' },
 };
 const TAGS = ['General','Deal Flow','Fundraising','Hiring','Feedback','Market Trend','Looking For'];
@@ -34,7 +34,7 @@ function timeAgo(d) {
 function HomeBadge({ community }) {
   if (!community) return null;
   const labels = { investor:'Investor', startup:'Startup', newbie:'Newbie' };
-  const colors = { investor:'#6366f1', startup:'#E8400C', newbie:'#059669' };
+  const colors = { investor:'#6366f1', startup:'var(--primary)', newbie:'#059669' };
   return (
     <span className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold ml-1"
       style={{ backgroundColor: colors[community]+'22', color: colors[community] }}>
@@ -261,8 +261,8 @@ function PostCard({ post, slug, onLike, onDelete }) {
       <div className="flex items-center gap-4 mt-3 pt-2" style={{ borderTop:'1px solid var(--border)' }}>
         <button onClick={()=>onLike(post.id)}
           className="flex items-center gap-1.5 text-xs transition-colors"
-          style={{ color: post.liked ? '#E8400C' : 'var(--text-muted)' }}>
-          <Heart className="w-3.5 h-3.5" style={{ fill: post.liked?'#E8400C':'transparent' }}/>
+          style={{ color: post.liked ? 'var(--primary)' : 'var(--text-muted)' }}>
+          <Heart className="w-3.5 h-3.5" style={{ fill: post.liked?'var(--primary)':'transparent' }}/>
           {post.likes>0&&post.likes} Like
         </button>
         <button onClick={toggleComments}

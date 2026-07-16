@@ -21,7 +21,7 @@ const COMMUNITIES = [
     slug: 'startup',
     label: 'Startup Community',
     icon: Rocket,
-    color: '#E8400C',
+    color: 'var(--primary)',
     bg: '#fff5f0',
     description: 'Founders helping founders. Share progress, get feedback, find talent, raise funds.',
     homeRole: 'startup',

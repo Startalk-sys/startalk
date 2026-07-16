@@ -298,7 +298,7 @@ export default function DirectChatPage() {
       {/* Input bar */}
       <form
         onSubmit={send}
-        className="fixed bottom-[60px] md:bottom-0 md:left-[245px] left-0 right-0 border-t px-4 py-3 flex flex-col gap-2"
+        className="fixed bottom-[82px] md:bottom-0 md:left-[245px] left-0 right-0 border-t px-4 py-3 flex flex-col gap-2"
         style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)' }}
       >
         {mediaPreview && (

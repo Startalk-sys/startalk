@@ -30,7 +30,7 @@ export default function RootLayout({ children }) {
                   borderRadius: '8px',
                 },
                 success: {
-                  iconTheme: { primary: '#E8400C', secondary: '#fff' },
+                  iconTheme: { primary: 'var(--primary)', secondary: '#fff' },
                 },
               }}
             />
