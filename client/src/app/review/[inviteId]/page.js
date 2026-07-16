@@ -21,8 +21,16 @@ const FOUNDER_CRITERIA = [
   { key: 'overall_investor', label: 'Overall Professionalism',  desc: 'Your overall rating of this investor.' },
 ];
 
+function starColor(rating) {
+  if (rating <= 2) return '#EF4444'; // red
+  if (rating === 3) return '#EAB308'; // yellow
+  return '#22C55E';                   // green
+}
+
 function StarRating({ value, onChange }) {
   const [hovered, setHovered] = useState(0);
+  const active = hovered || value;
+  const color = active ? starColor(active) : 'var(--border)';
   return (
     <div className="flex gap-1">
       {[1, 2, 3, 4, 5].map((star) => (
@@ -37,8 +45,8 @@ function StarRating({ value, onChange }) {
           <Star
             className="w-7 h-7"
             style={{
-              fill:   (hovered || value) >= star ? 'var(--primary)' : 'transparent',
-              color:  (hovered || value) >= star ? 'var(--primary)' : 'var(--border)',
+              fill:   active >= star ? color : 'transparent',
+              color:  active >= star ? color : 'var(--border)',
               transition: 'all 0.15s',
             }}
           />
