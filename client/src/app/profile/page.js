@@ -6,6 +6,7 @@ import Navbar from '@/components/Navbar';
 import VerifiedBadge from '@/components/VerifiedBadge';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/lib/api';
+import { compressImage } from '@/lib/compressImage';
 import {
   User, Clock, ShieldX, CheckCircle, ArrowLeft, Edit2,
   Star, Video, GitMerge, Globe, Linkedin,
@@ -385,23 +386,20 @@ function AvatarUpload({ photoUrl, name, onUploaded }) {
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef(null);
 
-  const pick = (e) => {
+  const pick = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) { toast.error('Photo too large (max 5MB)'); return; }
-    const reader = new FileReader();
-    reader.onload = async () => {
-      setUploading(true);
-      try {
-        await api.put('/auth/photo', { photo_url: reader.result });
-        onUploaded(reader.result);
-        toast.success('Photo updated!');
-      } catch (err) {
-        toast.error(err.response?.data?.error || 'Failed to upload photo');
-      } finally { setUploading(false); }
-    };
-    reader.readAsDataURL(file);
+    if (file.size > 20 * 1024 * 1024) { toast.error('Photo too large (max 20MB)'); return; }
     e.target.value = '';
+    setUploading(true);
+    try {
+      const compressed = await compressImage(file);
+      await api.put('/auth/photo', { photo_url: compressed });
+      onUploaded(compressed);
+      toast.success('Photo updated!');
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to upload photo');
+    } finally { setUploading(false); }
   };
 
   return (

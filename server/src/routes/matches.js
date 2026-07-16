@@ -50,7 +50,7 @@ router.get('/', auth, async (req, res) => {
         SELECT m.*,
                ip.name        AS investor_name,
                ip.firm,
-               ip.avatar_url,
+               ip.photo_url,
                ip.verification_status
         FROM matches m
         JOIN startup_profiles  sp ON m.startup_id  = sp.id
@@ -63,7 +63,7 @@ router.get('/', auth, async (req, res) => {
                sp.name        AS startup_name,
                sp.industry,
                sp.stage,
-               sp.logo_url
+               sp.photo_url
         FROM matches m
         JOIN investor_profiles ip ON m.investor_id = ip.id
         JOIN startup_profiles  sp ON m.startup_id  = sp.id

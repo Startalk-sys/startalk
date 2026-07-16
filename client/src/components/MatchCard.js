@@ -10,8 +10,9 @@ const statusConfig = {
 
 export default function MatchCard({ match, onAccept, onReject, onMessage, role }) {
   const status = statusConfig[match.status] || statusConfig.pending;
-  const name = role === 'startup' ? match.investor_name : match.startup_name;
-  const sub  = role === 'startup' ? match.firm        : match.industry;
+  const name  = role === 'startup' ? match.investor_name : match.startup_name;
+  const sub   = role === 'startup' ? match.firm         : match.industry;
+  const photo = match.photo_url || null;
 
   return (
     <div className="card card-hover flex flex-col gap-4">
@@ -20,14 +21,16 @@ export default function MatchCard({ match, onAccept, onReject, onMessage, role }
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div
-            className="avatar w-11 h-11 text-sm font-bold flex items-center justify-center flex-shrink-0"
+            className="avatar w-11 h-11 text-sm font-bold flex items-center justify-center flex-shrink-0 overflow-hidden"
             style={{
               backgroundColor: 'var(--primary-100)',
               color: 'var(--primary)',
               fontFamily: "'Space Grotesk', sans-serif",
             }}
           >
-            {name?.[0]?.toUpperCase()}
+            {photo
+              ? <img src={photo} alt={name} className="w-full h-full object-cover" />
+              : name?.[0]?.toUpperCase()}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">

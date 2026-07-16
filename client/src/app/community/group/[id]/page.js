@@ -8,6 +8,7 @@ import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { ArrowLeft, Send, Image as ImageIcon, UserPlus, X, Users, Settings } from 'lucide-react';
 import MediaLightbox from '@/components/MediaLightbox';
+import { compressImage } from '@/lib/compressImage';
 
 function timeAgo(d) {
   const s = (Date.now() - new Date(d)) / 1000;
@@ -70,14 +71,23 @@ function ChatInput({ onSend }) {
   const [sending, setSending] = useState(false);
   const fileRef = useRef(null);
 
-  const pickFile = (e) => {
+  const pickFile = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) { toast.error('File too large (max 10MB)'); return; }
-    const reader = new FileReader();
-    reader.onload = () => setMedia(reader.result);
-    reader.readAsDataURL(file);
+    if (file.size > 20 * 1024 * 1024) { toast.error('File too large (max 20MB)'); return; }
     e.target.value = '';
+    try {
+      if (file.type.startsWith('image/')) {
+        const compressed = await compressImage(file);
+        setMedia(compressed);
+      } else {
+        const reader = new FileReader();
+        reader.onload = () => setMedia(reader.result);
+        reader.readAsDataURL(file);
+      }
+    } catch {
+      toast.error('Failed to process file');
+    }
   };
 
   const handleSend = async () => {
