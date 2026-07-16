@@ -31,13 +31,21 @@ const TAG_ICONS = {
   'Other':        <HelpCircle className="w-3 h-3" />,
 };
 
+// ── Star colour by rating ─────────────────────────────────────────
+function starColor(rating) {
+  if (rating <= 2) return '#EF4444';
+  if (rating === 3) return '#EAB308';
+  return '#22C55E';
+}
+
 // ── Star display ─────────────────────────────────────────────────
 function StarDisplay({ value }) {
+  const color = value ? starColor(Math.round(value)) : 'var(--border)';
   return (
     <span className="flex gap-0.5 items-center">
       {[1,2,3,4,5].map(i => (
         <Star key={i} className="w-3 h-3"
-          style={{ fill: i <= value ? 'var(--primary)':'transparent', color: i <= value ? 'var(--primary)':'var(--border)' }} />
+          style={{ fill: i <= value ? color : 'transparent', color: i <= value ? color : 'var(--border)' }} />
       ))}
     </span>
   );
@@ -480,8 +488,8 @@ function InvestorsTab() {
                 </div>
                 {inv.cumulative_score != null && (
                   <div className="ml-auto flex items-center gap-1 flex-shrink-0">
-                    <Star className="w-3.5 h-3.5" style={{ fill:'var(--primary)', color:'var(--primary)' }} />
-                    <span className="text-xs font-bold" style={{ color:'var(--primary)' }}>{inv.cumulative_score}</span>
+                    <Star className="w-3.5 h-3.5" style={{ fill: starColor(Math.round(inv.cumulative_score)), color: starColor(Math.round(inv.cumulative_score)) }} />
+                    <span className="text-xs font-bold" style={{ color: starColor(Math.round(inv.cumulative_score)) }}>{inv.cumulative_score}</span>
                   </div>
                 )}
               </div>

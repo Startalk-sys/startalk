@@ -201,10 +201,12 @@ function ProfileCard({ user, myProfile, onEdit }) {
           {/* Cumulative score badge */}
           {myProfile?.cumulative_score != null && (
             <div className="flex items-center gap-1.5 mt-1">
-              <Star className="w-3.5 h-3.5" style={{ fill: 'var(--primary)', color: 'var(--primary)' }} />
-              <span className="text-xs font-bold" style={{ color: 'var(--primary)' }}>
-                {myProfile.cumulative_score}/100
-              </span>
+              {(() => { const sc = myProfile.cumulative_score; const c = sc <= 40 ? '#EF4444' : sc <= 60 ? '#EAB308' : '#22C55E'; return (<>
+                <Star className="w-3.5 h-3.5" style={{ fill: c, color: c }} />
+                <span className="text-xs font-bold" style={{ color: c }}>
+                  {sc}/100
+                </span>
+              </>); })()}
               <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
                 ({myProfile.total_reviews} {myProfile.total_reviews === 1 ? 'review' : 'reviews'})
               </span>
@@ -316,8 +318,16 @@ function InvestorStatusScreen({ myProfile, onRefresh, onEditProfile }) {
   );
 }
 
+// ── Star colour by rating ────────────────────────────────────────
+function starColor(rating) {
+  if (rating <= 2) return '#EF4444';
+  if (rating === 3) return '#EAB308';
+  return '#22C55E';
+}
+
 // ── Star display (read-only) ─────────────────────────────────────
 function StarDisplay({ value, max = 5 }) {
+  const color = value ? starColor(Math.round(value)) : 'var(--border)';
   return (
     <div className="flex gap-0.5">
       {Array.from({ length: max }).map((_, i) => (
@@ -325,8 +335,8 @@ function StarDisplay({ value, max = 5 }) {
           key={i}
           className="w-3.5 h-3.5"
           style={{
-            fill: i < value ? 'var(--primary)' : 'transparent',
-            color: i < value ? 'var(--primary)' : 'var(--border)',
+            fill: i < value ? color : 'transparent',
+            color: i < value ? color : 'var(--border)',
           }}
         />
       ))}
