@@ -47,7 +47,7 @@ router.get('/discover/investors', auth, async (req, res) => {
   try {
     const { rows } = await db.query(
       `SELECT u.id, ip.name, ip.bio, ip.firm, ip.focus_industries, ip.investment_background,
-              ip.verification_status
+              ip.verification_status, ip.photo_url
        FROM users u
        JOIN investor_profiles ip ON ip.user_id = u.id
        WHERE u.role = 'investor' AND ip.verification_status = 'verified'
@@ -65,7 +65,7 @@ router.get('/discover/founders', auth, async (req, res) => {
   try {
     const { rows } = await db.query(
       `SELECT u.id, sp.name, sp.one_line_description, sp.industry, sp.current_phase,
-              sp.pitch_summary, sp.website
+              sp.pitch_summary, sp.website, sp.photo_url
        FROM users u
        JOIN startup_profiles sp ON sp.user_id = u.id
        WHERE u.role = 'startup'

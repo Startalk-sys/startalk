@@ -486,14 +486,16 @@ function DiscoverFounders({ items, fetching, interested, onInterest }) {
                 {/* Avatar + name */}
                 <div className="flex items-center gap-3">
                   <div
-                    className="w-11 h-11 rounded-xl flex items-center justify-center text-base font-bold flex-shrink-0"
+                    className="w-11 h-11 rounded-xl flex items-center justify-center text-base font-bold flex-shrink-0 overflow-hidden"
                     style={{
                       background: `linear-gradient(135deg, #6366F115 0%, #4f46e520 100%)`,
                       color: '#6366F1',
                       border: '1.5px solid rgba(99,102,241,0.18)',
                       fontFamily: "'Space Grotesk', sans-serif",
                     }}>
-                    {initial || <User className="w-5 h-5" />}
+                    {founder.photo_url
+                      ? <img src={founder.photo_url} alt={founder.name} className="w-full h-full object-cover" />
+                      : (initial || <User className="w-5 h-5" />)}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
@@ -1012,9 +1014,11 @@ function NewbieDiscoverView() {
                 onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 8px 24px rgba(0,0,0,0.1)'; }}
                 onMouseLeave={e => { e.currentTarget.style.boxShadow = '0 1px 4px rgba(0,0,0,0.06)'; }}>
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-xl text-base font-bold flex items-center justify-center flex-shrink-0"
+                  <div className="w-11 h-11 rounded-xl text-base font-bold flex items-center justify-center flex-shrink-0 overflow-hidden"
                     style={{ backgroundColor: 'var(--surface)', color: 'var(--text-secondary)', border: '1px solid var(--border)', fontFamily: "'Space Grotesk',sans-serif" }}>
-                    {item.name?.[0]?.toUpperCase() || <User className="w-5 h-5" />}
+                    {item.photo_url
+                      ? <img src={item.photo_url} alt={item.name} className="w-full h-full object-cover" />
+                      : (item.name?.[0]?.toUpperCase() || <User className="w-5 h-5" />)}
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
