@@ -73,14 +73,16 @@ function ProfileCard({ user, myProfile, onEdit }) {
         {/* Avatar */}
         <div className="relative flex-shrink-0">
           <div
-            className="w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-bold"
+            className="w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-bold overflow-hidden"
             style={{
               background: `linear-gradient(135deg, ${roleBg} 0%, var(--surface) 100%)`,
               border: `2px solid ${roleColor}30`,
               color: roleColor,
               fontFamily: "'Space Grotesk', sans-serif",
             }}>
-            {initial || <User className="w-6 h-6" />}
+            {(myProfile?.photo_url || myProfile?.avatar_url)
+              ? <img src={myProfile.photo_url || myProfile.avatar_url} alt={myProfile.name} className="w-full h-full object-cover" />
+              : (initial || <User className="w-6 h-6" />)}
           </div>
           {isInvestor && status === 'verified' && (
             <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center"
