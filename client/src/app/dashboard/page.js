@@ -915,7 +915,7 @@ function MeetInvestorSection() {
                   <div className="flex items-center gap-3">
                     <div className="w-11 h-11 rounded-xl text-base font-bold flex items-center justify-center flex-shrink-0 overflow-hidden"
                       style={{ background: 'linear-gradient(135deg,rgba(212,168,48,0.12),rgba(212,168,48,0.06))', color: '#D4A830', border: '1.5px solid rgba(212,168,48,0.2)', fontFamily: "'Space Grotesk',sans-serif" }}>
-                      {inv.photo_url ? <img src={inv.photo_url} alt={inv.name} className="w-full h-full object-cover" /> : inv.name?.[0]?.toUpperCase() || <User className="w-5 h-5" />}
+                      {(inv.photo_url || inv.avatar_url) ? <img src={inv.photo_url || inv.avatar_url} alt={inv.name} className="w-full h-full object-cover" /> : inv.name?.[0]?.toUpperCase() || <User className="w-5 h-5" />}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5"><h3 className="font-bold text-sm truncate" style={{ fontFamily: "'Space Grotesk',sans-serif", color: 'var(--text-primary)' }}>{inv.name || 'Unnamed'}</h3><VerifiedBadge size="sm" /></div>
