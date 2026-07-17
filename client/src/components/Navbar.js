@@ -299,82 +299,99 @@ export default function Navbar() {
     <>
       {showContact && <ContactModal user={user} onClose={() => setShowContact(false)} />}
 
-      {/* ── Desktop: fixed left sidebar ── */}
-      <aside
-        className="hidden md:flex fixed top-0 left-0 h-full w-[245px] flex-col z-50 border-r"
-        style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)' }}
+      {/* ── Desktop: fixed top navbar ── */}
+      <nav
+        className="hidden md:flex fixed top-0 left-0 right-0 h-16 z-50 items-center justify-between px-6 border-b"
+        style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', backdropFilter: 'blur(12px)' }}
       >
         {/* Logo */}
-        <div className="px-5 py-6 mb-2">
-          <Link href="/dashboard" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'var(--primary)' }}>
-              <Rocket className="w-4 h-4 text-white" />
-            </div>
-            <span className="text-xl font-extrabold tracking-tight" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--primary)' }}>
-              StarTalk
-            </span>
-          </Link>
-        </div>
+        <Link href="/dashboard" className="flex items-center gap-2.5 flex-shrink-0">
+          <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'var(--primary)' }}>
+            <Rocket className="w-4 h-4 text-white" />
+          </div>
+          <span className="text-lg font-extrabold tracking-tight" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
+            Star<span style={{ color: 'var(--primary)' }}>Talk</span>
+          </span>
+        </Link>
 
-        {/* Nav links */}
-        <nav className="flex-1 px-3 space-y-1">
+        {/* Center nav links */}
+        <div className="flex items-center gap-1">
           {navLinks.map(({ href, label, icon: Icon }) => {
             const active = pathname.startsWith(href);
             return (
-              <Link key={href} href={href} className={`nav-item ${active ? 'active' : ''}`}>
-                <Icon className="w-5 h-5 flex-shrink-0" />
-                <span style={{ fontFamily: "'DM Sans', sans-serif" }}>{label}</span>
+              <Link
+                key={href}
+                href={href}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium transition-all"
+                style={{
+                  color: active ? 'var(--primary)' : 'var(--text-secondary)',
+                  backgroundColor: active ? 'var(--primary-50)' : 'transparent',
+                  fontFamily: "'DM Sans', sans-serif",
+                }}
+              >
+                <Icon className="w-4 h-4 flex-shrink-0" />
+                <span>{label}</span>
               </Link>
             );
           })}
 
-          {/* Notifications bell */}
+          {/* Notifications */}
           <Link
             href="/notifications"
-            className={`nav-item ${pathname.startsWith('/notifications') ? 'active' : ''}`}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium transition-all"
+            style={{
+              color: pathname.startsWith('/notifications') ? 'var(--primary)' : 'var(--text-secondary)',
+              backgroundColor: pathname.startsWith('/notifications') ? 'var(--primary-50)' : 'transparent',
+              fontFamily: "'DM Sans', sans-serif",
+            }}
           >
             <div className="relative">
-              <Bell className="w-5 h-5 flex-shrink-0" />
+              <Bell className="w-4 h-4 flex-shrink-0" />
               {unreadCount > 0 && (
                 <span
-                  className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full text-white text-[9px] font-bold flex items-center justify-center"
-                  style={{ backgroundColor: 'var(--primary)', fontFamily: "'Space Grotesk', sans-serif" }}
+                  className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full text-white text-[8px] font-bold flex items-center justify-center"
+                  style={{ backgroundColor: 'var(--primary)' }}
                 >
                   {unreadCount > 9 ? '9+' : unreadCount}
                 </span>
               )}
             </div>
-            <span style={{ fontFamily: "'DM Sans', sans-serif" }}>Notifications</span>
+            <span>Alerts</span>
           </Link>
-        </nav>
+        </div>
 
-        {/* Bottom actions */}
-        <div className="px-3 pb-6 space-y-1">
-          <div className="px-3 py-3 rounded-lg mb-1" style={{ backgroundColor: 'var(--surface)', borderRadius: '12px' }}>
-            <p className="text-xs font-semibold mb-0.5 capitalize" style={{ color: 'var(--primary)', fontFamily: "'Space Grotesk', sans-serif" }}>
+        {/* Right: user info + actions */}
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {/* User chip */}
+          <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl"
+            style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}>
+            <span className="text-xs font-semibold capitalize" style={{ color: 'var(--primary)', fontFamily: "'Space Grotesk', sans-serif" }}>
               {user?.role}
-            </p>
-            <p className="text-xs truncate" style={{ color: 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>
+            </span>
+            <span className="text-[11px] truncate max-w-[140px]" style={{ color: 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>
               {user?.email}
-            </p>
+            </span>
           </div>
 
-          <button onClick={toggle} className="nav-item">
-            {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-            <span style={{ fontFamily: "'DM Sans', sans-serif" }}>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
+          <button onClick={toggle} className="btn-ghost p-2 rounded-full" title="Toggle theme">
+            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
 
-          <button onClick={() => setShowContact(true)} className="nav-item">
-            <Mail className="w-5 h-5" />
-            <span style={{ fontFamily: "'DM Sans', sans-serif" }}>Contact Us</span>
+          <button onClick={() => setShowContact(true)} className="btn-ghost p-2 rounded-full" title="Contact Us">
+            <Mail className="w-4 h-4" />
           </button>
 
-          <button onClick={handleLogout} className="nav-item">
-            <LogOut className="w-5 h-5" />
-            <span style={{ fontFamily: "'DM Sans', sans-serif" }}>Log out</span>
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold transition-all"
+            style={{ color: '#ef4444', fontFamily: "'DM Sans', sans-serif" }}
+            title="Log out"
+          >
+            <LogOut className="w-4 h-4" />
+            <span className="hidden lg:inline">Log out</span>
           </button>
         </div>
-      </aside>
+      </nav>
 
       {/* ── Mobile: floating pill bottom nav (matches the crypto wallet photo) ── */}
       <nav

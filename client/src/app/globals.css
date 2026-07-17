@@ -288,11 +288,13 @@
     background-color: transparent;
     padding-left: 0;
     padding-bottom: 82px;
+    padding-top: 0;
   }
   @media (min-width: 768px) {
     .page-shell {
-      padding-left: 245px;
+      padding-left: 0;
       padding-bottom: 0;
+      padding-top: 64px;
     }
   }
 
