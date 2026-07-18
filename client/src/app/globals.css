@@ -6,6 +6,7 @@
 
 /* ─── CSS Variables ─────────────────────────────────────────── */
 :root {
+  --logo-filter: none;
   /* Light — fully neutral, blue only on buttons/focus/active */
   --bg:             #F4F5F7;
   --surface:        #FAFAFA;
@@ -34,6 +35,7 @@
 }
 
 .dark {
+  --logo-filter: brightness(0) invert(1);
   /* Midnight Capital — neutral dark base, blue reserved for interactions only */
   --bg:             #09090F;
   --surface:        #0F0F18;
