@@ -7,6 +7,7 @@ import { useSocket } from '@/context/SocketContext';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { Send, ArrowLeft, Video, X, Image as ImageIcon, Phone } from 'lucide-react';
+import UserProfilePeek from '@/components/UserProfilePeek';
 import MediaLightbox from '@/components/MediaLightbox';
 import { compressImage } from '@/lib/compressImage';
 
@@ -26,6 +27,9 @@ export default function DirectChatPage() {
   const [messages, setMessages] = useState([]);
   const [partnerName, setPartnerName] = useState('');
   const [partnerPhoto, setPartnerPhoto] = useState(null);
+  const [partnerId, setPartnerId] = useState(null);
+  const [partnerRole, setPartnerRole] = useState(null);
+  const [peekProfile, setPeekProfile] = useState(null);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [mediaPreview, setMediaPreview] = useState(null);
@@ -48,7 +52,12 @@ export default function DirectChatPage() {
 
     api.get('/direct').then((r) => {
       const conv = r.data.find((c) => c.id === convId);
-      if (conv) { setPartnerName(conv.partner_name); setPartnerPhoto(conv.partner_photo || null); }
+      if (conv) {
+        setPartnerName(conv.partner_name);
+        setPartnerPhoto(conv.partner_photo || null);
+        setPartnerId(conv.partner_id || null);
+        setPartnerRole(conv.partner_role || null);
+      }
     }).catch(() => {});
   }, [user, convId]);
 
@@ -133,11 +142,30 @@ export default function DirectChatPage() {
     }
   };
 
+  const openPartnerPeek = () => {
+    setPeekProfile({ userId: partnerId, name: partnerName, photo: partnerPhoto, role: partnerRole });
+  };
+
+  const openSenderPeek = (msg) => {
+    setPeekProfile({ userId: msg.sender_id, name: msg.sender_name, photo: msg.sender_photo, role: partnerRole });
+  };
+
   if (loading || !user) return null;
 
   return (
     <div className="page-shell flex flex-col" style={{ minHeight: '100dvh' }}>
       <Navbar />
+
+      {/* ── Profile peek modal ── */}
+      {peekProfile && (
+        <UserProfilePeek
+          userId={peekProfile.userId}
+          name={peekProfile.name}
+          photo={peekProfile.photo}
+          role={peekProfile.role}
+          onClose={() => setPeekProfile(null)}
+        />
+      )}
 
       {/* ── Media lightbox ── */}
       {lightboxIdx !== null && (() => {
@@ -200,26 +228,32 @@ export default function DirectChatPage() {
         </div>
       )}
 
-      {/* Chat header */}
+      {/* Chat header — on mobile pushed below the 48px top navbar bar */}
       <div
-        className="fixed top-0 md:left-[245px] left-0 right-0 z-40 flex items-center gap-3 px-4 py-3 border-b"
+        className="fixed top-[48px] md:top-0 md:left-[245px] left-0 right-0 z-40 flex items-center gap-3 px-4 py-3 border-b"
         style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)' }}
       >
         <button onClick={() => router.push('/messages')} className="btn-ghost p-2 rounded-full">
           <ArrowLeft className="w-4 h-4" />
         </button>
-        <div
-          className="avatar w-9 h-9 text-sm font-bold flex items-center justify-center flex-shrink-0 overflow-hidden"
-          style={{ backgroundColor: 'var(--primary-100)', color: 'var(--primary)', fontFamily: "'Space Grotesk', sans-serif" }}
+        <button
+          onClick={openPartnerPeek}
+          className="avatar w-9 h-9 text-sm font-bold flex items-center justify-center flex-shrink-0 overflow-hidden rounded-full transition-opacity hover:opacity-80 active:opacity-60 cursor-pointer"
+          style={{ backgroundColor: 'var(--primary-100)', color: 'var(--primary)', fontFamily: "'Space Grotesk', sans-serif", border: 'none', padding: 0 }}
+          title={`View ${partnerName}'s profile`}
         >
           {partnerPhoto
             ? <img src={partnerPhoto} alt={partnerName} className="w-full h-full object-cover"/>
             : partnerName?.[0]?.toUpperCase() || '?'}
-        </div>
+        </button>
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-sm" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
+          <button
+            onClick={openPartnerPeek}
+            className="font-semibold text-sm text-left hover:underline"
+            style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+          >
             {partnerName || 'Loading…'}
-          </p>
+          </button>
           <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Direct message</p>
         </div>
         <button
@@ -238,8 +272,7 @@ export default function DirectChatPage() {
 
       {/* Message list */}
       <main
-        className="flex-1 overflow-y-auto px-4 pb-32 md:pb-24"
-        style={{ paddingTop: '72px' }}
+        className="flex-1 overflow-y-auto px-4 pb-32 md:pb-24 pt-[116px] md:pt-[72px]"
       >
         <div className="max-w-2xl mx-auto py-4 space-y-3">
           {messages.length === 0 && (
@@ -252,12 +285,16 @@ export default function DirectChatPage() {
             return (
               <div key={m.id} className={`flex gap-2 ${isMe ? 'flex-row-reverse' : ''}`}>
                 {!isMe && (
-                  <div className="avatar w-7 h-7 text-xs font-bold flex items-center justify-center flex-shrink-0 mt-auto overflow-hidden"
-                    style={{ backgroundColor: 'var(--primary-100)', color: 'var(--primary)' }}>
+                  <button
+                    onClick={() => openSenderPeek(m)}
+                    className="avatar w-7 h-7 text-xs font-bold flex items-center justify-center flex-shrink-0 mt-auto overflow-hidden rounded-full transition-opacity hover:opacity-80 active:opacity-60"
+                    style={{ backgroundColor: 'var(--primary-100)', color: 'var(--primary)', border: 'none', padding: 0, cursor: 'pointer' }}
+                    title={`View ${m.sender_name}'s profile`}
+                  >
                     {m.sender_photo
                       ? <img src={m.sender_photo} alt={m.sender_name} className="w-full h-full object-cover"/>
                       : m.sender_name?.[0]?.toUpperCase() || '?'}
-                  </div>
+                  </button>
                 )}
                 <div className="max-w-[70%]">
                   {m.media_url && (

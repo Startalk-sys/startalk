@@ -112,6 +112,31 @@ router.delete('/:slug/leave', auth, async (req, res) => {
   res.json({ ok: true });
 });
 
+// GET /api/community/user/:userId/posts — must be before /:slug to avoid route conflict
+router.get('/user/:userId/posts', auth, async (req, res) => {
+  try {
+    const { rows } = await db.query(
+      `SELECT
+         cp.id, cp.title, cp.body, cp.tag, cp.post_type, cp.media_url,
+         cp.community, cp.source_community, cp.created_at,
+         (SELECT COUNT(*)::int FROM community_likes cl WHERE cl.post_id=cp.id) AS likes,
+         (SELECT COUNT(*)::int FROM community_comments cc WHERE cc.post_id=cp.id AND cc.flagged=FALSE) AS comment_count
+       FROM community_posts cp
+       WHERE cp.author_id=$1 AND cp.flagged=FALSE
+         AND cp.community IN (
+           SELECT community FROM community_memberships WHERE user_id=$2
+         )
+       ORDER BY cp.created_at DESC
+       LIMIT 20`,
+      [req.params.userId, req.user.id]
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error('[USER POSTS]', err.message);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // GET /api/community/:slug  — info + my membership
 router.get('/:slug', auth, async (req, res) => {
   const { slug } = req.params;
@@ -248,7 +273,7 @@ router.get('/:slug/posts', auth, requireMember, async (req, res) => {
   try {
     const { rows } = await db.query(
       `SELECT
-         cp.id, cp.title, cp.body, cp.tag, cp.post_type,
+         cp.id, cp.title, cp.body, cp.tag, cp.post_type, cp.media_url,
          cp.source_community, cp.looking_for_role, cp.looking_for_desc,
          cp.created_at, cp.updated_at,
          u.role AS author_role,
@@ -259,6 +284,7 @@ router.get('/:slug/posts', auth, requireMember, async (req, res) => {
          (SELECT COUNT(*)::int FROM community_likes cl WHERE cl.post_id=cp.id) AS likes,
          EXISTS(SELECT 1 FROM community_likes cl WHERE cl.post_id=cp.id AND cl.user_id=$3) AS liked,
          (SELECT COUNT(*)::int FROM community_comments cc WHERE cc.post_id=cp.id AND cc.flagged=FALSE) AS comment_count,
+         cp.author_id,
          cp.author_id=$3 AS is_mine
        FROM community_posts cp
        JOIN users u ON u.id=cp.author_id
@@ -281,9 +307,9 @@ router.get('/:slug/posts', auth, requireMember, async (req, res) => {
 // POST /api/community/:slug/posts
 router.post('/:slug/posts', auth, requireMember, async (req, res) => {
   const { slug } = req.params;
-  const { title, body, tag, post_type, looking_for_role, looking_for_desc, cross_post_to } = req.body;
+  const { title, body, tag, post_type, looking_for_role, looking_for_desc, cross_post_to, media_url } = req.body;
 
-  if (!body?.trim()) return res.status(400).json({ error: 'body required' });
+  if (!body?.trim() && !media_url) return res.status(400).json({ error: 'body or media required' });
   if (post_type === 'looking_for' && !looking_for_desc?.trim())
     return res.status(400).json({ error: 'looking_for_desc required for looking_for posts' });
 
@@ -291,11 +317,11 @@ router.post('/:slug/posts', auth, requireMember, async (req, res) => {
     const type = post_type === 'looking_for' ? 'looking_for' : 'post';
     const { rows: [post] } = await db.query(
       `INSERT INTO community_posts
-         (author_id, community, title, body, tag, post_type, source_community, looking_for_role, looking_for_desc)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-       RETURNING id, title, body, tag, post_type, source_community, created_at`,
-      [req.user.id, slug, title?.trim()||null, body.trim(), tag||null,
-       type, slug, looking_for_role||null, looking_for_desc?.trim()||null]
+         (author_id, community, title, body, tag, post_type, source_community, looking_for_role, looking_for_desc, media_url)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       RETURNING id, title, body, tag, post_type, source_community, media_url, created_at`,
+      [req.user.id, slug, title?.trim()||null, body?.trim()||'', tag||null,
+       type, slug, looking_for_role||null, looking_for_desc?.trim()||null, media_url||null]
     );
 
     // cross-post to other communities
@@ -309,10 +335,10 @@ router.post('/:slug/posts', auth, requireMember, async (req, res) => {
       if (mem) {
         await db.query(
           `INSERT INTO community_posts
-             (author_id, community, title, body, tag, post_type, source_community, looking_for_role, looking_for_desc)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-          [req.user.id, dest, title?.trim()||null, body.trim(), tag||null,
-           type, slug, looking_for_role||null, looking_for_desc?.trim()||null]
+             (author_id, community, title, body, tag, post_type, source_community, looking_for_role, looking_for_desc, media_url)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+          [req.user.id, dest, title?.trim()||null, body?.trim()||'', tag||null,
+           type, slug, looking_for_role||null, looking_for_desc?.trim()||null, media_url||null]
         );
       }
     }
@@ -404,7 +430,8 @@ router.post('/:slug/posts/:id/like', auth, requireMember, async (req, res) => {
 router.get('/:slug/posts/:id/comments', auth, requireMember, async (req, res) => {
   try {
     const { rows } = await db.query(
-      `SELECT cc.id, cc.body, cc.created_at,
+      `SELECT cc.id, cc.body, cc.media_url, cc.created_at,
+         cc.author_id,
          cc.author_id=$2 AS is_mine,
          COALESCE(ip.name,sp.name,np.name) AS author_name,
          COALESCE(ip.photo_url,sp.photo_url,np.photo_url) AS author_photo,
@@ -427,13 +454,13 @@ router.get('/:slug/posts/:id/comments', auth, requireMember, async (req, res) =>
 
 // POST /api/community/:slug/posts/:id/comments
 router.post('/:slug/posts/:id/comments', auth, requireMember, async (req, res) => {
-  const { body } = req.body;
-  if (!body?.trim()) return res.status(400).json({ error: 'body required' });
+  const { body, media_url } = req.body;
+  if (!body?.trim() && !media_url) return res.status(400).json({ error: 'body or media required' });
   try {
     const { rows: [c] } = await db.query(
-      `INSERT INTO community_comments (post_id, author_id, body) VALUES ($1,$2,$3)
-       RETURNING id, body, created_at`,
-      [req.params.id, req.user.id, body.trim()]
+      `INSERT INTO community_comments (post_id, author_id, body, media_url) VALUES ($1,$2,$3,$4)
+       RETURNING id, body, media_url, created_at`,
+      [req.params.id, req.user.id, body?.trim()||'', media_url||null]
     );
     const name = await senderName(req.user.id);
     const { rows: [cph] } = await db.query(
@@ -459,7 +486,7 @@ router.post('/:slug/posts/:id/comments', auth, requireMember, async (req, res) =
       );
     }
 
-    res.status(201).json({ ...c, author_name: name, author_photo: cph?.photo || null, is_mine: true });
+    res.status(201).json({ ...c, author_name: name, author_photo: cph?.photo || null, author_id: req.user.id, is_mine: true });
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
   }

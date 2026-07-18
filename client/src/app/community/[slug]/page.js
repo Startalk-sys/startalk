@@ -1,6 +1,6 @@
 'use client';
-import { useEffect, useState, useRef } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useEffect, useState, useRef, Suspense } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 import InlineCall, { IncomingCallToast } from '@/components/InlineCall';
 import { useAuth } from '@/context/AuthContext';
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import MediaLightbox from '@/components/MediaLightbox';
 import { compressImage } from '@/lib/compressImage';
+import UserProfilePeek from '@/components/UserProfilePeek';
 
 const META = {
   investor: { label:'Investor Community', icon: TrendingUp, color:'#6366f1', bg:'#eef2ff' },
@@ -49,7 +50,20 @@ function NewPostModal({ slug, memberships, onClose, onCreated }) {
     title:'', body:'', tag:'General', post_type:'post',
     looking_for_role:'', looking_for_desc:'', cross_post_to:[],
   });
+  const [media, setMedia]   = useState(null);
   const [loading, setLoading] = useState(false);
+  const fileRef = useRef(null);
+
+  const pickFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) { toast.error('File too large (max 20MB)'); return; }
+    e.target.value = '';
+    try {
+      const compressed = await compressImage(file);
+      setMedia(compressed);
+    } catch { toast.error('Failed to process image'); }
+  };
 
   const toggleCross = (c) => setForm(f => ({
     ...f, cross_post_to: f.cross_post_to.includes(c)
@@ -64,7 +78,7 @@ function NewPostModal({ slug, memberships, onClose, onCreated }) {
     }
     setLoading(true);
     try {
-      const { data } = await api.post(`/community/${slug}/posts`, form);
+      const { data } = await api.post(`/community/${slug}/posts`, { ...form, media_url: media || undefined });
       onCreated(data);
       toast.success('Posted!');
       onClose();
@@ -111,6 +125,24 @@ function NewPostModal({ slug, memberships, onClose, onCreated }) {
           <textarea className="input w-full resize-none" rows={4} maxLength={2000}
             placeholder={form.post_type==='looking_for' ? 'Describe your opportunity…' : 'Share your thoughts…'}
             value={form.body} onChange={e=>setForm(f=>({...f,body:e.target.value}))} />
+          {/* Image picker */}
+          <input type="file" ref={fileRef} className="hidden" accept="image/*" onChange={pickFile} />
+          {media ? (
+            <div className="relative inline-block">
+              <img src={media} alt="preview" className="h-28 rounded-xl object-cover" />
+              <button type="button" onClick={() => setMedia(null)}
+                className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-white"
+                style={{ backgroundColor: '#dc2626' }}>
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => fileRef.current?.click()}
+              className="flex items-center gap-2 text-xs px-3 py-2 rounded-lg transition-colors"
+              style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}>
+              <ImageIcon className="w-4 h-4" /> Add image
+            </button>
+          )}
           {form.post_type==='looking_for' && (
             <>
               <select className="input w-full" value={form.looking_for_role}
@@ -156,14 +188,27 @@ function NewPostModal({ slug, memberships, onClose, onCreated }) {
 }
 
 // ── Post Card ─────────────────────────────────────────────────────
-function PostCard({ post, slug, onLike, onDelete }) {
+function PostCard({ post, slug, onLike, onDelete, onAvatarClick, postRef }) {
   const [showComments, setShowComments] = useState(false);
   const [comments, setComments] = useState([]);
   const [commentText, setCommentText] = useState('');
+  const [commentMedia, setCommentMedia] = useState(null);
   const [loadingC, setLoadingC] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [menu, setMenu] = useState(false);
   const menuRef = useRef(null);
+  const commentFileRef = useRef(null);
+
+  const pickCommentFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) { toast.error('File too large (max 20MB)'); return; }
+    e.target.value = '';
+    try {
+      const compressed = await compressImage(file);
+      setCommentMedia(compressed);
+    } catch { toast.error('Failed to process image'); }
+  };
 
   useEffect(() => {
     const h = e => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(false); };
@@ -183,12 +228,16 @@ function PostCard({ post, slug, onLike, onDelete }) {
   const toggleComments = () => { if (!showComments) loadComments(); setShowComments(s=>!s); };
 
   const addComment = async () => {
-    if (!commentText.trim()) return;
+    if (!commentText.trim() && !commentMedia) return;
     setSubmitting(true);
     try {
-      const { data } = await api.post(`/community/${slug}/posts/${post.id}/comments`, { body: commentText });
+      const { data } = await api.post(`/community/${slug}/posts/${post.id}/comments`, {
+        body: commentText,
+        media_url: commentMedia || undefined,
+      });
       setComments(c => [...c, data]);
       setCommentText('');
+      setCommentMedia(null);
     } catch { toast.error('Failed to comment'); }
     finally { setSubmitting(false); }
   };
@@ -201,7 +250,7 @@ function PostCard({ post, slug, onLike, onDelete }) {
   const isLookingFor = post.post_type === 'looking_for';
 
   return (
-    <div className="card p-4" style={isLookingFor ? { border:'1.5px solid var(--primary-100)' } : {}}>
+    <div ref={postRef} className="card p-4" style={isLookingFor ? { border:'1.5px solid var(--primary-100)' } : {}}>
       {post.source_community && post.source_community !== slug && (
         <div className="flex items-center gap-1 mb-2 text-xs" style={{ color:'var(--text-muted)' }}>
           <ArrowLeft className="w-3 h-3" /> Cross-posted from {post.source_community} community
@@ -216,12 +265,15 @@ function PostCard({ post, slug, onLike, onDelete }) {
       )}
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="avatar w-8 h-8 text-xs font-bold flex items-center justify-center flex-shrink-0 overflow-hidden"
-            style={{ backgroundColor:'var(--primary-100)', color:'var(--primary)', fontFamily:"'Space Grotesk',sans-serif" }}>
+          <button
+            onClick={() => onAvatarClick?.({ userId: post.author_id, name: post.author_name, photo: post.author_photo, role: post.author_role })}
+            className="avatar w-8 h-8 text-xs font-bold flex items-center justify-center flex-shrink-0 overflow-hidden rounded-full transition-opacity hover:opacity-80"
+            style={{ backgroundColor:'var(--primary-100)', color:'var(--primary)', fontFamily:"'Space Grotesk',sans-serif", border:'none', padding:0, cursor:'pointer' }}
+          >
             {post.author_photo
               ? <img src={post.author_photo} alt={post.author_name} className="w-full h-full object-cover" />
               : post.author_name?.[0]?.toUpperCase()||'?'}
-          </div>
+          </button>
           <div className="min-w-0">
             <p className="text-sm font-semibold leading-none" style={{ color:'var(--text-primary)' }}>
               {post.author_name}
@@ -257,7 +309,13 @@ function PostCard({ post, slug, onLike, onDelete }) {
           {post.title}
         </h3>
       )}
-      <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color:'var(--text-secondary)' }}>{post.body}</p>
+      {post.body && <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color:'var(--text-secondary)' }}>{post.body}</p>}
+      {post.media_url && (
+        <img src={post.media_url} alt="post media"
+          className="mt-2 w-full rounded-xl object-cover cursor-pointer"
+          style={{ maxHeight: '320px' }}
+        />
+      )}
       <div className="flex items-center gap-4 mt-3 pt-2" style={{ borderTop:'1px solid var(--border)' }}>
         <button onClick={()=>onLike(post.id)}
           className="flex items-center gap-1.5 text-xs transition-colors"
@@ -278,12 +336,15 @@ function PostCard({ post, slug, onLike, onDelete }) {
           : comments.length===0 ? <p className="text-xs text-center py-2" style={{color:'var(--text-muted)'}}>No comments yet.</p>
           : comments.map(c=>(
             <div key={c.id} className="flex gap-2">
-              <div className="avatar w-6 h-6 text-[10px] font-bold flex items-center justify-center flex-shrink-0 overflow-hidden"
-                style={{ backgroundColor:'var(--surface)', color:'var(--text-muted)' }}>
+              <button
+                onClick={() => onAvatarClick?.({ userId: c.author_id, name: c.author_name, photo: c.author_photo, role: null })}
+                className="avatar w-6 h-6 text-[10px] font-bold flex items-center justify-center flex-shrink-0 overflow-hidden rounded-full transition-opacity hover:opacity-80"
+                style={{ backgroundColor:'var(--surface)', color:'var(--text-muted)', border:'none', padding:0, cursor:'pointer' }}
+              >
                 {c.author_photo
                   ? <img src={c.author_photo} alt={c.author_name} className="w-full h-full object-cover" />
                   : c.author_name?.[0]?.toUpperCase()||'?'}
-              </div>
+              </button>
               <div className="flex-1 rounded-xl px-3 py-1.5" style={{backgroundColor:'var(--surface)'}}>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold" style={{color:'var(--text-primary)'}}>
@@ -294,15 +355,37 @@ function PostCard({ post, slug, onLike, onDelete }) {
                     {c.is_mine&&<button onClick={()=>delComment(c.id)} style={{color:'#dc2626'}}><Trash2 className="w-3 h-3"/></button>}
                   </div>
                 </div>
-                <p className="text-xs mt-0.5" style={{color:'var(--text-secondary)'}}>{c.body}</p>
+                {c.body && <p className="text-xs mt-0.5" style={{color:'var(--text-secondary)'}}>{c.body}</p>}
+                {c.media_url && (
+                  <img src={c.media_url} alt="comment media"
+                    className="mt-1 rounded-lg object-cover"
+                    style={{ maxHeight: '140px', maxWidth: '100%' }}
+                  />
+                )}
               </div>
             </div>
           ))}
+          {commentMedia && (
+            <div className="relative inline-block mb-1">
+              <img src={commentMedia} alt="preview" className="h-16 rounded-lg object-cover" />
+              <button onClick={() => setCommentMedia(null)}
+                className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center text-white"
+                style={{ backgroundColor: '#dc2626' }}>
+                <X className="w-2.5 h-2.5" />
+              </button>
+            </div>
+          )}
           <div className="flex gap-2">
+            <input type="file" ref={commentFileRef} className="hidden" accept="image/*" onChange={pickCommentFile} />
+            <button onClick={() => commentFileRef.current?.click()}
+              className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
+              style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}>
+              <ImageIcon className="w-3.5 h-3.5" />
+            </button>
             <input className="input flex-1 text-xs py-2" placeholder="Comment…" maxLength={500}
               value={commentText} onChange={e=>setCommentText(e.target.value)}
               onKeyDown={e=>e.key==='Enter'&&!e.shiftKey&&addComment()} />
-            <button onClick={addComment} disabled={!commentText.trim()||submitting}
+            <button onClick={addComment} disabled={(!commentText.trim()&&!commentMedia)||submitting}
               className="btn-primary px-3 py-2 rounded-lg flex-shrink-0">
               <Send className="w-3 h-3"/>
             </button>
@@ -314,16 +397,19 @@ function PostCard({ post, slug, onLike, onDelete }) {
 }
 
 // ── Chat Bubble ───────────────────────────────────────────────────
-function ChatBubble({ msg, isMe, onMediaClick }) {
+function ChatBubble({ msg, isMe, onMediaClick, onAvatarClick }) {
   return (
     <div className={`flex gap-2 ${isMe?'flex-row-reverse':''}`}>
       {!isMe&&(
-        <div className="avatar w-7 h-7 text-xs font-bold flex items-center justify-center flex-shrink-0 mt-auto overflow-hidden"
-          style={{backgroundColor:'var(--primary-100)',color:'var(--primary)'}}>
+        <button
+          onClick={() => onAvatarClick?.({ userId: msg.sender_id, name: msg.sender_name, photo: msg.sender_photo, role: msg.role })}
+          className="avatar w-7 h-7 text-xs font-bold flex items-center justify-center flex-shrink-0 mt-auto overflow-hidden rounded-full transition-opacity hover:opacity-80"
+          style={{backgroundColor:'var(--primary-100)',color:'var(--primary)',border:'none',padding:0,cursor:'pointer'}}
+        >
           {msg.sender_photo
             ? <img src={msg.sender_photo} alt={msg.sender_name} className="w-full h-full object-cover"/>
             : msg.sender_name?.[0]?.toUpperCase()||'?'}
-        </div>
+        </button>
       )}
       <div className={`max-w-[70%] ${isMe?'items-end':'items-start'} flex flex-col gap-0.5`}>
         {!isMe&&(
@@ -580,6 +666,7 @@ function GroupChatPanel({ group, myUserId, socket, onStartCall, onClose, communi
   const [showAddMember, setShowAddMember] = useState(false);
   const [groupMembers, setGroupMembers] = useState(group.members||[]);
   const [lightboxIdx, setLightboxIdx]   = useState(null);
+  const [peekUser, setPeekUser]         = useState(null);
   const bottomRef = useRef(null);
 
   useEffect(() => {
@@ -604,6 +691,15 @@ function GroupChatPanel({ group, myUserId, socket, onStartCall, onClose, communi
 
   return (
     <div className="fixed inset-0 z-30 flex flex-col" style={{backgroundColor:'var(--bg)'}}>
+      {peekUser && (
+        <UserProfilePeek
+          userId={peekUser.userId}
+          name={peekUser.name}
+          photo={peekUser.photo}
+          role={peekUser.role}
+          onClose={() => setPeekUser(null)}
+        />
+      )}
       {showAddMember && (
         <AddMemberModal
           group={{...group, members:groupMembers}}
@@ -655,7 +751,8 @@ function GroupChatPanel({ group, myUserId, socket, onStartCall, onClose, communi
           const allMedia = messages.filter(x=>x.media_url).map(x=>x.media_url);
           return (
             <ChatBubble key={m.id} msg={m} isMe={m.sender_id===myUserId}
-              onMediaClick={url=>setLightboxIdx(allMedia.indexOf(url))} />
+              onMediaClick={url=>setLightboxIdx(allMedia.indexOf(url))}
+              onAvatarClick={setPeekUser} />
           );
         })}
         <div ref={bottomRef}/>
@@ -666,13 +763,17 @@ function GroupChatPanel({ group, myUserId, socket, onStartCall, onClose, communi
 }
 
 // ── Main Page ─────────────────────────────────────────────────────
-export default function CommunityPage() {
+function CommunityPageInner() {
   const { slug }          = useParams();
   const { user, loading } = useAuth();
   const { socket }        = useSocket();
   const router            = useRouter();
+  const searchParams      = useSearchParams();
 
-  const [tab, setTab]                   = useState('chat');
+  const [tab, setTab]                   = useState(() => searchParams?.get('tab') || 'chat');
+  const [peekUser, setPeekUser]         = useState(null);
+  const highlightId                     = searchParams?.get('highlight');
+  const postRefs                        = useRef({});
   const [info, setInfo]                 = useState(null);
   const [members, setMembers]           = useState([]);
   const [groups, setGroups]             = useState([]);
@@ -756,6 +857,17 @@ export default function CommunityPage() {
   }, [socket, slug]);
 
   useEffect(() => { chatBottomRef.current?.scrollIntoView({ behavior:'smooth' }); }, [chatMsgs]);
+
+  useEffect(() => {
+    if (!highlightId || tab !== 'posts' || posts.length === 0) return;
+    const el = postRefs.current[highlightId];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.style.transition = 'box-shadow 0.3s';
+      el.style.boxShadow = '0 0 0 2px var(--primary)';
+      setTimeout(() => { if (el) el.style.boxShadow = ''; }, 2000);
+    }
+  }, [highlightId, tab, posts]);
 
   const handleChatSend = async (content, media_url) => {
     await api.post(`/community/${slug}/chat`, { content, media_url });
@@ -849,6 +961,16 @@ export default function CommunityPage() {
     <div className="page-shell">
       <Navbar/>
 
+      {peekUser && (
+        <UserProfilePeek
+          userId={peekUser.userId}
+          name={peekUser.name}
+          photo={peekUser.photo}
+          role={peekUser.role}
+          onClose={() => setPeekUser(null)}
+        />
+      )}
+
       {/* Group chat — full screen overlay */}
       {selectedGroup && (
         <GroupChatPanel
@@ -884,7 +1006,7 @@ export default function CommunityPage() {
       {showNewPost && (
         <NewPostModal slug={slug} memberships={memberships}
           onClose={()=>setShowNewPost(false)}
-          onCreated={p=>setPosts(ps=>[{...p,likes:0,liked:false,comment_count:0,is_mine:true},...ps])}
+          onCreated={p=>setPosts(ps=>[{...p,likes:0,liked:false,comment_count:0,is_mine:true,author_name:'You',author_role:user.role},...ps])}
         />
       )}
 
@@ -972,7 +1094,8 @@ export default function CommunityPage() {
                 const allMedia = chatMsgs.filter(x=>x.media_url).map(x=>x.media_url);
                 return (
                   <ChatBubble key={m.id} msg={m} isMe={m.sender_id===user.id}
-                    onMediaClick={url=>setChatLightboxIdx(allMedia.indexOf(url))} />
+                    onMediaClick={url=>setChatLightboxIdx(allMedia.indexOf(url))}
+                    onAvatarClick={setPeekUser} />
                 );
               })}
               <div ref={chatBottomRef}/>
@@ -1001,7 +1124,9 @@ export default function CommunityPage() {
               <div className="space-y-4">
                 {posts.map(p=>(
                   <PostCard key={p.id} post={p} slug={slug}
-                    onLike={handleLike} onDelete={handleDeletePost}/>
+                    onLike={handleLike} onDelete={handleDeletePost}
+                    onAvatarClick={setPeekUser}
+                    postRef={el => { postRefs.current[p.id] = el; }} />
                 ))}
               </div>
             )}
@@ -1009,5 +1134,13 @@ export default function CommunityPage() {
         )}
       </main>
     </div>
+  );
+}
+
+export default function CommunityPage() {
+  return (
+    <Suspense>
+      <CommunityPageInner />
+    </Suspense>
   );
 }
