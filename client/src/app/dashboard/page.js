@@ -87,7 +87,7 @@ function ProfileCard({ user, myProfile, onEdit }) {
           </div>
           {isInvestor && status === 'verified' && (
             <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center"
-              style={{ background: '#D4A830', border: '2px solid var(--card)' }}>
+              style={{ background: '#16a34a', border: '2px solid var(--card)' }}>
               <ShieldCheck className="w-2.5 h-2.5 text-white" />
             </div>
           )}
@@ -109,7 +109,7 @@ function ProfileCard({ user, myProfile, onEdit }) {
               {isInvestor ? 'Investor' : user.role === 'startup' ? 'Founder' : 'Newbie'}
             </span>
             {isInvestor && status === 'verified' && (
-              <span className="badge badge-gold inline-flex items-center gap-1 text-[10px]">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold" style={{ backgroundColor: 'rgba(22,163,74,0.12)', color: '#16a34a' }}>
                 <CheckCircle className="w-2.5 h-2.5" /> Verified
               </span>
             )}
@@ -393,6 +393,19 @@ function DiscoverFounders({ items, fetching, interested, onInterest }) {
     }
   };
 
+  const idleTimer = useRef(null);
+
+  useEffect(() => {
+    idleTimer.current = setInterval(() => {
+      if (!search) {
+        setScanning(true);
+        clearTimeout(scanTimeout.current);
+        scanTimeout.current = setTimeout(() => setScanning(false), 800);
+      }
+    }, 2000);
+    return () => clearInterval(idleTimer.current);
+  }, [search]);
+
   const handleSearchChange = (e) => {
     setSearch(e.target.value);
     setScanning(true);
@@ -438,8 +451,8 @@ function DiscoverFounders({ items, fetching, interested, onInterest }) {
 
       {/* Animated search bar */}
       <div className="relative mb-6">
-        <div className={`absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none ${scanning ? 'scan-icon' : ''}`}>
-          <Search className="w-4 h-4" style={{ color: scanning ? 'var(--primary)' : 'var(--text-muted)', transition: 'color 0.2s' }} />
+        <div className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none">
+          <Search className={`w-4 h-4 ${scanning ? 'scan-icon' : ''}`} style={{ color: scanning ? 'var(--primary)' : 'var(--text-muted)', transition: 'color 0.2s' }} />
         </div>
         <input
           className="w-full rounded-2xl text-sm pl-11 pr-4 py-3.5 transition-all outline-none"
@@ -1257,17 +1270,7 @@ export default function DashboardPage() {
 
         {/* Startup: meet investors + discover */}
         {user.role === 'startup' && (
-          <>
-            {showDiscoverGrid && (
-              <div className="mb-8">
-                <div className="mb-5">
-                  <p className="text-[11px] font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>For Founders</p>
-                  <h2 className="text-2xl font-extrabold" style={{ fontFamily: "'Space Grotesk',sans-serif", color: 'var(--text-primary)' }}>Meet Investors</h2>
-                </div>
-              </div>
-            )}
-            <MeetInvestorSection />
-          </>
+          <MeetInvestorSection />
         )}
 
       </main>

@@ -412,21 +412,31 @@ export default function Navbar() {
         <Link href="/dashboard">
           <StarTalkLogo size="sm" />
         </Link>
-        <Link
-          href="/notifications"
-          className="relative p-2 rounded-full"
-          style={{ color: 'var(--text-secondary)' }}
-        >
-          <Bell className="w-5 h-5" />
-          {unreadCount > 0 && (
-            <span
-              className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full text-white text-[8px] font-bold flex items-center justify-center"
-              style={{ backgroundColor: 'var(--primary)' }}
-            >
-              {unreadCount > 9 ? '9+' : unreadCount}
-            </span>
-          )}
-        </Link>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={toggle}
+            className="p-2 rounded-full"
+            style={{ color: 'var(--text-secondary)' }}
+            aria-label="Toggle theme"
+          >
+            {theme === 'dark' ? <Sun className="w-4.5 h-4.5" style={{ width: 18, height: 18 }} /> : <Moon className="w-4.5 h-4.5" style={{ width: 18, height: 18 }} />}
+          </button>
+          <Link
+            href="/notifications"
+            className="relative p-2 rounded-full"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            <Bell className="w-5 h-5" />
+            {unreadCount > 0 && (
+              <span
+                className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full text-white text-[8px] font-bold flex items-center justify-center"
+                style={{ backgroundColor: 'var(--primary)' }}
+              >
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
+          </Link>
+        </div>
       </div>
 
       {/* ── Mobile: floating pill bottom nav (matches the crypto wallet photo) ── */}

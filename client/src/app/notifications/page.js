@@ -19,7 +19,7 @@ function timeAgo(d) {
 
 function notifIcon(type) {
   switch (type) {
-    case 'community_like':    return { Icon: Heart,       bg: '#fef2f2', color: 'var(--primary)' };
+    case 'community_like':    return { Icon: Heart,       bg: '#fef2f2', color: '#ef4444' };
     case 'community_comment': return { Icon: MessageCircle, bg: '#eff6ff', color: '#3b82f6' };
     case 'connection_request':
     case 'connect_request_investor': return { Icon: UserCheck, bg: '#f0fdf4', color: '#16a34a' };
@@ -45,9 +45,12 @@ export default function NotificationsPage() {
 
   const handleClick = async (n) => {
     if (!n.read) await markRead(n.id);
-    if (n.data?.session_id)       router.push(`/session/${n.data.session_id}`);
-    else if (n.data?.conversation_id) router.push(`/messages/direct/${n.data.conversation_id}`);
-    else if (n.data?.community)   router.push(`/community/${n.data.community}`);
+    if (n.data?.session_id)            router.push(`/session/${n.data.session_id}`);
+    else if (n.data?.conversation_id)  router.push(`/messages/direct/${n.data.conversation_id}`);
+    else if (n.data?.post_id && n.data?.community)
+      router.push(`/community/${n.data.community}?tab=posts&highlight=${n.data.post_id}`);
+    else if (n.data?.group_id)         router.push(`/community/startup`);
+    else if (n.data?.community)        router.push(`/community/${n.data.community}`);
   };
 
   const unread = notifications.filter(n => !n.read).length;

@@ -6,7 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useSocket } from '@/context/SocketContext';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
-import { Send, ArrowLeft, Video, X, Image as ImageIcon, Phone } from 'lucide-react';
+import { Send, ArrowLeft, Video, X, Image as ImageIcon, Phone, CornerUpLeft } from 'lucide-react';
 import UserProfilePeek from '@/components/UserProfilePeek';
 import MediaLightbox from '@/components/MediaLightbox';
 import { compressImage } from '@/lib/compressImage';
@@ -37,8 +37,12 @@ export default function DirectChatPage() {
   const [callLoading, setCallLoading] = useState(false);
   const [incomingCall, setIncomingCall] = useState(null);
   const [lightboxIdx, setLightboxIdx] = useState(null);
+  const [replyTo, setReplyTo] = useState(null);
   const fileRef = useRef(null);
   const bottomRef = useRef(null);
+  const inputRef = useRef(null);
+  const touchStartX = useRef(null);
+  const touchMsgId = useRef(null);
 
   useEffect(() => {
     if (!loading && !user) router.push('/login');
@@ -132,9 +136,11 @@ export default function DirectChatPage() {
       await api.post(`/direct/${convId}/messages`, {
         content: input.trim() || undefined,
         media_url: mediaPreview || undefined,
+        reply_to_id: replyTo?.id || undefined,
       });
       setInput('');
       setMediaPreview(null);
+      setReplyTo(null);
     } catch (err) {
       toast.error(err.response?.data?.error || 'Failed to send');
     } finally {
@@ -148,6 +154,35 @@ export default function DirectChatPage() {
 
   const openSenderPeek = (msg) => {
     setPeekProfile({ userId: msg.sender_id, name: msg.sender_name, photo: msg.sender_photo, role: partnerRole });
+  };
+
+  const startReply = (m) => {
+    setReplyTo({ id: m.id, content: m.content, sender_name: m.sender_id === user.id ? 'You' : m.sender_name });
+    inputRef.current?.focus();
+  };
+
+  const onTouchStart = (e, m) => {
+    touchStartX.current = e.touches[0].clientX;
+    touchMsgId.current = m.id;
+  };
+  const onTouchMove = (e, m) => {
+    if (touchMsgId.current !== m.id) return;
+    const dx = e.touches[0].clientX - touchStartX.current;
+    if (dx > 0) {
+      const el = e.currentTarget;
+      el.style.transform = `translateX(${Math.min(dx, 72)}px)`;
+      el.style.transition = 'none';
+    }
+  };
+  const onTouchEnd = (e, m) => {
+    if (touchMsgId.current !== m.id) return;
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    const el = e.currentTarget;
+    el.style.transform = '';
+    el.style.transition = 'transform 0.2s ease';
+    if (dx > 55) startReply(m);
+    touchStartX.current = null;
+    touchMsgId.current = null;
   };
 
   if (loading || !user) return null;
@@ -283,11 +318,18 @@ export default function DirectChatPage() {
           {messages.map((m) => {
             const isMe = m.sender_id === user.id;
             return (
-              <div key={m.id} className={`flex gap-2 ${isMe ? 'flex-row-reverse' : ''}`}>
+              <div
+                key={m.id}
+                className={`flex gap-2 items-end group ${isMe ? 'flex-row-reverse' : ''}`}
+                onTouchStart={e => onTouchStart(e, m)}
+                onTouchMove={e => onTouchMove(e, m)}
+                onTouchEnd={e => onTouchEnd(e, m)}
+                style={{ touchAction: 'pan-y' }}
+              >
                 {!isMe && (
                   <button
                     onClick={() => openSenderPeek(m)}
-                    className="avatar w-7 h-7 text-xs font-bold flex items-center justify-center flex-shrink-0 mt-auto overflow-hidden rounded-full transition-opacity hover:opacity-80 active:opacity-60"
+                    className="avatar w-7 h-7 text-xs font-bold flex items-center justify-center flex-shrink-0 mb-auto mt-auto overflow-hidden rounded-full transition-opacity hover:opacity-80 active:opacity-60"
                     style={{ backgroundColor: 'var(--primary-100)', color: 'var(--primary)', border: 'none', padding: 0, cursor: 'pointer' }}
                     title={`View ${m.sender_name}'s profile`}
                   >
@@ -296,7 +338,32 @@ export default function DirectChatPage() {
                       : m.sender_name?.[0]?.toUpperCase() || '?'}
                   </button>
                 )}
-                <div className="max-w-[70%]">
+
+                {/* Desktop reply button — shows on hover */}
+                <button
+                  onClick={() => startReply(m)}
+                  className={`hidden md:flex opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded-full flex-shrink-0 ${isMe ? 'order-last' : ''}`}
+                  style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-muted)' }}
+                  title="Reply"
+                >
+                  <CornerUpLeft className="w-3.5 h-3.5" />
+                </button>
+
+                <div className={`max-w-[70%] flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
+                  {m.reply_to_content && (
+                    <div
+                      className={`px-3 py-1.5 rounded-xl text-xs mb-1 max-w-full truncate`}
+                      style={{
+                        backgroundColor: 'var(--surface)',
+                        borderLeft: `3px solid var(--primary)`,
+                        color: 'var(--text-secondary)',
+                        opacity: 0.85,
+                      }}
+                    >
+                      <span className="font-semibold" style={{ color: 'var(--primary)' }}>{m.reply_to_sender_name}</span>
+                      {' · '}{m.reply_to_content}
+                    </div>
+                  )}
                   {m.media_url && (
                     <div className="mb-1 rounded-xl overflow-hidden" style={{ maxWidth: '220px' }}>
                       {m.media_url.startsWith('data:video') || m.media_url.includes('video/')
@@ -324,6 +391,7 @@ export default function DirectChatPage() {
                       {m.content}
                     </div>
                   )}
+                  <p className="text-[10px] mt-0.5 px-1" style={{ color: 'var(--text-muted)' }}>{timeAgo(m.created_at)}</p>
                 </div>
               </div>
             );
@@ -338,6 +406,18 @@ export default function DirectChatPage() {
         className="fixed bottom-[82px] md:bottom-0 md:left-[245px] left-0 right-0 border-t px-4 py-3 flex flex-col gap-2"
         style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)' }}
       >
+        {replyTo && (
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ backgroundColor: 'var(--surface)', borderLeft: '3px solid var(--primary)' }}>
+            <CornerUpLeft className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--primary)' }} />
+            <div className="flex-1 min-w-0">
+              <p className="text-[11px] font-semibold" style={{ color: 'var(--primary)' }}>{replyTo.sender_name}</p>
+              <p className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>{replyTo.content || '📷 Photo'}</p>
+            </div>
+            <button type="button" onClick={() => setReplyTo(null)} className="p-1 rounded-full flex-shrink-0" style={{ color: 'var(--text-muted)' }}>
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
         {mediaPreview && (
           <div className="relative inline-block self-start">
             {mediaPreview.startsWith('data:video')
@@ -363,6 +443,7 @@ export default function DirectChatPage() {
             <ImageIcon className="w-5 h-5" style={{ color: 'var(--text-muted)' }} />
           </button>
           <input
+            ref={inputRef}
             className="input flex-1 rounded-full text-sm"
             placeholder="Type a message…"
             value={input}

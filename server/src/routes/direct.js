@@ -87,14 +87,21 @@ router.get('/:id/messages', auth, async (req, res) => {
 
     const { rows } = await db.query(
       `SELECT dm.id, dm.conversation_id, dm.sender_id, dm.content, dm.media_url,
-              dm.read, dm.created_at,
+              dm.read, dm.created_at, dm.reply_to_id,
               COALESCE(ip.name, sp.name, np.name, u.email) AS sender_name,
-              COALESCE(ip.photo_url, sp.photo_url, np.photo_url) AS sender_photo
+              COALESCE(ip.photo_url, sp.photo_url, np.photo_url) AS sender_photo,
+              rdm.content AS reply_to_content,
+              COALESCE(rip.name, rsp.name, rnp.name, ru.email) AS reply_to_sender_name
        FROM direct_messages dm
        JOIN users u ON u.id = dm.sender_id
        LEFT JOIN investor_profiles ip ON ip.user_id = u.id
        LEFT JOIN startup_profiles  sp ON sp.user_id = u.id
        LEFT JOIN newbie_profiles   np ON np.user_id = u.id
+       LEFT JOIN direct_messages rdm ON rdm.id = dm.reply_to_id
+       LEFT JOIN users ru ON ru.id = rdm.sender_id
+       LEFT JOIN investor_profiles rip ON rip.user_id = ru.id
+       LEFT JOIN startup_profiles  rsp ON rsp.user_id = ru.id
+       LEFT JOIN newbie_profiles   rnp ON rnp.user_id = ru.id
        WHERE dm.conversation_id = $1
        ORDER BY dm.created_at ASC`,
       [req.params.id]
@@ -107,7 +114,11 @@ router.get('/:id/messages', auth, async (req, res) => {
       [req.params.id, req.user.id]
     );
 
-    const decrypted = rows.map(row => ({ ...row, content: row.content ? decrypt(row.content) : '' }));
+    const decrypted = rows.map(row => ({
+      ...row,
+      content: row.content ? decrypt(row.content) : '',
+      reply_to_content: row.reply_to_content ? decrypt(row.reply_to_content) : null,
+    }));
     res.json(decrypted);
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
@@ -116,7 +127,7 @@ router.get('/:id/messages', auth, async (req, res) => {
 
 // POST /api/direct/:id/messages
 router.post('/:id/messages', auth, async (req, res) => {
-  const { content, media_url } = req.body;
+  const { content, media_url, reply_to_id } = req.body;
   if (!content?.trim() && !media_url) return res.status(400).json({ error: 'content or media required' });
 
   try {
@@ -127,9 +138,9 @@ router.post('/:id/messages', auth, async (req, res) => {
     if (!conv) return res.status(403).json({ error: 'Access denied' });
 
     const { rows: [msg] } = await db.query(
-      `INSERT INTO direct_messages (conversation_id, sender_id, content, media_url)
-       VALUES ($1,$2,$3,$4) RETURNING *`,
-      [req.params.id, req.user.id, encrypt(content?.trim() || ''), media_url || null]
+      `INSERT INTO direct_messages (conversation_id, sender_id, content, media_url, reply_to_id)
+       VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+      [req.params.id, req.user.id, encrypt(content?.trim() || ''), media_url || null, reply_to_id || null]
     );
 
     // Get sender display name + photo
@@ -144,7 +155,7 @@ router.post('/:id/messages', auth, async (req, res) => {
       [req.user.id]
     );
 
-    const msgWithName = { ...msg, content: content?.trim() || '', media_url: media_url || null, sender_name: sender?.name || '', sender_photo: sender?.photo_url || null };
+    const msgWithName = { ...msg, content: content?.trim() || '', media_url: media_url || null, reply_to_id: reply_to_id || null, sender_name: sender?.name || '', sender_photo: sender?.photo_url || null };
 
     // Emit to both participants
     const partnerId = conv.user_a_id === req.user.id ? conv.user_b_id : conv.user_a_id;

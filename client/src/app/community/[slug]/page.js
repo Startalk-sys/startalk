@@ -11,7 +11,7 @@ import {
   MessageCircle, Rss, Users, Plus, Send, Heart,
   MoreVertical, Trash2, X, Check, Phone,
   ArrowLeft, Lock, Sparkles, Rocket, TrendingUp, Search,
-  Image as ImageIcon, UserPlus,
+  Image as ImageIcon, UserPlus, CornerUpLeft,
 } from 'lucide-react';
 import MediaLightbox from '@/components/MediaLightbox';
 import { compressImage } from '@/lib/compressImage';
@@ -193,11 +193,13 @@ function PostCard({ post, slug, onLike, onDelete, onAvatarClick, postRef }) {
   const [comments, setComments] = useState([]);
   const [commentText, setCommentText] = useState('');
   const [commentMedia, setCommentMedia] = useState(null);
+  const [commentReplyTo, setCommentReplyTo] = useState(null);
   const [loadingC, setLoadingC] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [menu, setMenu] = useState(false);
   const menuRef = useRef(null);
   const commentFileRef = useRef(null);
+  const commentInputRef = useRef(null);
 
   const pickCommentFile = async (e) => {
     const file = e.target.files?.[0];
@@ -234,12 +236,20 @@ function PostCard({ post, slug, onLike, onDelete, onAvatarClick, postRef }) {
       const { data } = await api.post(`/community/${slug}/posts/${post.id}/comments`, {
         body: commentText,
         media_url: commentMedia || undefined,
+        reply_to_id: commentReplyTo?.id || undefined,
       });
       setComments(c => [...c, data]);
       setCommentText('');
       setCommentMedia(null);
+      setCommentReplyTo(null);
     } catch { toast.error('Failed to comment'); }
     finally { setSubmitting(false); }
+  };
+
+  const startCommentReply = (c) => {
+    setCommentReplyTo({ id: c.id, body: c.body, author_name: c.author_name });
+    setCommentText(`@${c.author_name} `);
+    commentInputRef.current?.focus();
   };
 
   const delComment = async (id) => {
@@ -319,8 +329,8 @@ function PostCard({ post, slug, onLike, onDelete, onAvatarClick, postRef }) {
       <div className="flex items-center gap-4 mt-3 pt-2" style={{ borderTop:'1px solid var(--border)' }}>
         <button onClick={()=>onLike(post.id)}
           className="flex items-center gap-1.5 text-xs transition-colors"
-          style={{ color: post.liked ? 'var(--primary)' : 'var(--text-muted)' }}>
-          <Heart className="w-3.5 h-3.5" style={{ fill: post.liked?'var(--primary)':'transparent' }}/>
+          style={{ color: post.liked ? '#ef4444' : 'var(--text-muted)' }}>
+          <Heart className="w-3.5 h-3.5" style={{ fill: post.liked?'#ef4444':'transparent' }}/>
           {post.likes>0&&post.likes} Like
         </button>
         <button onClick={toggleComments}
@@ -345,13 +355,19 @@ function PostCard({ post, slug, onLike, onDelete, onAvatarClick, postRef }) {
                   ? <img src={c.author_photo} alt={c.author_name} className="w-full h-full object-cover" />
                   : c.author_name?.[0]?.toUpperCase()||'?'}
               </button>
-              <div className="flex-1 rounded-xl px-3 py-1.5" style={{backgroundColor:'var(--surface)'}}>
+              <div className="flex-1 rounded-xl px-3 py-1.5 group/comment" style={{backgroundColor:'var(--surface)'}}>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold" style={{color:'var(--text-primary)'}}>
                     {c.author_name}{c.home_community && <HomeBadge community={c.home_community}/>}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px]" style={{color:'var(--text-muted)'}}>{timeAgo(c.created_at)}</span>
+                    <button
+                      onClick={() => startCommentReply(c)}
+                      className="opacity-0 group-hover/comment:opacity-100 transition-opacity"
+                      style={{ color: 'var(--text-muted)' }} title="Reply">
+                      <CornerUpLeft className="w-3 h-3" />
+                    </button>
                     {c.is_mine&&<button onClick={()=>delComment(c.id)} style={{color:'#dc2626'}}><Trash2 className="w-3 h-3"/></button>}
                   </div>
                 </div>
@@ -365,6 +381,18 @@ function PostCard({ post, slug, onLike, onDelete, onAvatarClick, postRef }) {
               </div>
             </div>
           ))}
+          {commentReplyTo && (
+            <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg mb-1" style={{ backgroundColor: 'var(--surface)', borderLeft: '2px solid var(--primary)' }}>
+              <CornerUpLeft className="w-3 h-3 flex-shrink-0" style={{ color: 'var(--primary)' }} />
+              <p className="text-xs flex-1 truncate" style={{ color: 'var(--text-secondary)' }}>
+                <span className="font-semibold" style={{ color: 'var(--primary)' }}>{commentReplyTo.author_name}</span>
+                {': '}{commentReplyTo.body}
+              </p>
+              <button onClick={() => { setCommentReplyTo(null); setCommentText(''); }} style={{ color: 'var(--text-muted)' }}>
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          )}
           {commentMedia && (
             <div className="relative inline-block mb-1">
               <img src={commentMedia} alt="preview" className="h-16 rounded-lg object-cover" />
@@ -382,7 +410,7 @@ function PostCard({ post, slug, onLike, onDelete, onAvatarClick, postRef }) {
               style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}>
               <ImageIcon className="w-3.5 h-3.5" />
             </button>
-            <input className="input flex-1 text-xs py-2" placeholder="Comment…" maxLength={500}
+            <input ref={commentInputRef} className="input flex-1 text-xs py-2" placeholder="Comment…" maxLength={500}
               value={commentText} onChange={e=>setCommentText(e.target.value)}
               onKeyDown={e=>e.key==='Enter'&&!e.shiftKey&&addComment()} />
             <button onClick={addComment} disabled={(!commentText.trim()&&!commentMedia)||submitting}
@@ -397,9 +425,35 @@ function PostCard({ post, slug, onLike, onDelete, onAvatarClick, postRef }) {
 }
 
 // ── Chat Bubble ───────────────────────────────────────────────────
-function ChatBubble({ msg, isMe, onMediaClick, onAvatarClick }) {
+function ChatBubble({ msg, isMe, onMediaClick, onAvatarClick, onReply }) {
+  const touchStartX = useRef(null);
+  const rowRef = useRef(null);
+
+  const onTouchStart = (e) => { touchStartX.current = e.touches[0].clientX; };
+  const onTouchMove = (e) => {
+    const dx = e.touches[0].clientX - touchStartX.current;
+    if (dx > 0 && rowRef.current) {
+      rowRef.current.style.transform = `translateX(${Math.min(dx, 72)}px)`;
+      rowRef.current.style.transition = 'none';
+    }
+  };
+  const onTouchEnd = (e) => {
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    if (rowRef.current) {
+      rowRef.current.style.transform = '';
+      rowRef.current.style.transition = 'transform 0.2s ease';
+    }
+    if (dx > 55) onReply?.(msg);
+    touchStartX.current = null;
+  };
+
   return (
-    <div className={`flex gap-2 ${isMe?'flex-row-reverse':''}`}>
+    <div
+      ref={rowRef}
+      className={`flex gap-2 items-end group ${isMe?'flex-row-reverse':''}`}
+      onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}
+      style={{ touchAction: 'pan-y' }}
+    >
       {!isMe&&(
         <button
           onClick={() => onAvatarClick?.({ userId: msg.sender_id, name: msg.sender_name, photo: msg.sender_photo, role: msg.role })}
@@ -411,11 +465,29 @@ function ChatBubble({ msg, isMe, onMediaClick, onAvatarClick }) {
             : msg.sender_name?.[0]?.toUpperCase()||'?'}
         </button>
       )}
+
+      {/* Desktop hover reply button */}
+      <button
+        onClick={() => onReply?.(msg)}
+        className={`hidden md:flex opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded-full flex-shrink-0 ${isMe ? 'order-last' : ''}`}
+        style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-muted)' }}
+        title="Reply"
+      >
+        <CornerUpLeft className="w-3.5 h-3.5" />
+      </button>
+
       <div className={`max-w-[70%] ${isMe?'items-end':'items-start'} flex flex-col gap-0.5`}>
         {!isMe&&(
           <span className="text-[10px] px-1" style={{color:'var(--text-muted)'}}>
             {msg.sender_name}{msg.home_community&&<HomeBadge community={msg.home_community}/>}
           </span>
+        )}
+        {msg.reply_to_content && (
+          <div className="px-3 py-1.5 rounded-xl text-xs mb-0.5 max-w-full truncate"
+            style={{ backgroundColor: 'var(--surface)', borderLeft: '3px solid var(--primary)', color: 'var(--text-secondary)', opacity: 0.85 }}>
+            <span className="font-semibold" style={{ color: 'var(--primary)' }}>{msg.reply_to_sender_name}</span>
+            {' · '}{msg.reply_to_content}
+          </div>
         )}
         <div className="rounded-2xl overflow-hidden"
           style={{
@@ -443,11 +515,12 @@ function ChatBubble({ msg, isMe, onMediaClick, onAvatarClick }) {
 }
 
 // ── Chat Input with media upload ──────────────────────────────────
-function ChatInput({ placeholder, onSend }) {
+function ChatInput({ placeholder, onSend, replyTo, onCancelReply }) {
   const [text, setText] = useState('');
   const [media, setMedia] = useState(null);
   const [sending, setSending] = useState(false);
   const fileRef = useRef(null);
+  const inputRef = useRef(null);
 
   const pickFile = async (e) => {
     const file = e.target.files?.[0];
@@ -472,15 +545,28 @@ function ChatInput({ placeholder, onSend }) {
     if (!text.trim() && !media) return;
     setSending(true);
     try {
-      await onSend(text.trim(), media || null);
+      await onSend(text.trim(), media || null, replyTo?.id || null);
       setText('');
       setMedia(null);
+      onCancelReply?.();
     } catch { toast.error('Failed to send'); }
     finally { setSending(false); }
   };
 
   return (
     <div className="p-3 space-y-2 flex-shrink-0" style={{borderTop:'1px solid var(--border)'}}>
+      {replyTo && (
+        <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ backgroundColor: 'var(--surface)', borderLeft: '3px solid var(--primary)' }}>
+          <CornerUpLeft className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--primary)' }} />
+          <div className="flex-1 min-w-0">
+            <p className="text-[11px] font-semibold" style={{ color: 'var(--primary)' }}>{replyTo.sender_name}</p>
+            <p className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>{replyTo.content || '📷 Photo'}</p>
+          </div>
+          <button onClick={onCancelReply} className="p-1 rounded-full" style={{ color: 'var(--text-muted)' }}>
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
       {media && (
         <div className="relative inline-block">
           <img src={media} alt="preview" className="h-20 rounded-xl object-cover"/>
@@ -685,8 +771,10 @@ function GroupChatPanel({ group, myUserId, socket, onStartCall, onClose, communi
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior:'smooth' }); }, [messages]);
 
-  const handleSend = async (content, media_url) => {
-    await api.post(`/community/groups/${group.id}/chat`, { content, media_url });
+  const [groupReply, setGroupReply] = useState(null);
+
+  const handleSend = async (content, media_url, reply_to_id) => {
+    await api.post(`/community/groups/${group.id}/chat`, { content, media_url, reply_to_id });
   };
 
   return (
@@ -752,12 +840,13 @@ function GroupChatPanel({ group, myUserId, socket, onStartCall, onClose, communi
           return (
             <ChatBubble key={m.id} msg={m} isMe={m.sender_id===myUserId}
               onMediaClick={url=>setLightboxIdx(allMedia.indexOf(url))}
-              onAvatarClick={setPeekUser} />
+              onAvatarClick={setPeekUser}
+              onReply={msg => setGroupReply({ id: msg.id, content: msg.content, sender_name: msg.sender_id === myUserId ? 'You' : msg.sender_name })} />
           );
         })}
         <div ref={bottomRef}/>
       </div>
-      <ChatInput placeholder="Message group…" onSend={handleSend}/>
+      <ChatInput placeholder="Message group…" onSend={handleSend} replyTo={groupReply} onCancelReply={() => setGroupReply(null)}/>
     </div>
   );
 }
@@ -869,8 +958,10 @@ function CommunityPageInner() {
     }
   }, [highlightId, tab, posts]);
 
-  const handleChatSend = async (content, media_url) => {
-    await api.post(`/community/${slug}/chat`, { content, media_url });
+  const [chatReply, setChatReply] = useState(null);
+
+  const handleChatSend = async (content, media_url, reply_to_id) => {
+    await api.post(`/community/${slug}/chat`, { content, media_url, reply_to_id });
   };
 
   const handleLike = async (postId) => {
@@ -1095,12 +1186,13 @@ function CommunityPageInner() {
                 return (
                   <ChatBubble key={m.id} msg={m} isMe={m.sender_id===user.id}
                     onMediaClick={url=>setChatLightboxIdx(allMedia.indexOf(url))}
-                    onAvatarClick={setPeekUser} />
+                    onAvatarClick={setPeekUser}
+                    onReply={msg => setChatReply({ id: msg.id, content: msg.content, sender_name: msg.sender_id === user.id ? 'You' : msg.sender_name })} />
                 );
               })}
               <div ref={chatBottomRef}/>
             </div>
-            <ChatInput placeholder={`Message ${meta.label}…`} onSend={handleChatSend}/>
+            <ChatInput placeholder={`Message ${meta.label}…`} onSend={handleChatSend} replyTo={chatReply} onCancelReply={() => setChatReply(null)}/>
           </div>
         )}
 

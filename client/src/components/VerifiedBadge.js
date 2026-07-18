@@ -13,7 +13,7 @@ export default function VerifiedBadge({ size = 'md', showLabel = false }) {
       <span title="Verified Investor">
         <ShieldCheck
           className={`${s.icon} flex-shrink-0`}
-          style={{ color: 'var(--gold)' }}
+          style={{ color: '#16a34a' }}
         />
       </span>
     );
@@ -23,8 +23,8 @@ export default function VerifiedBadge({ size = 'md', showLabel = false }) {
     <span
       className={`inline-flex items-center ${s.gap} ${s.px} rounded-full font-semibold flex-shrink-0`}
       style={{
-        backgroundColor: 'var(--gold-100)',
-        color: 'var(--gold)',
+        backgroundColor: 'rgba(22,163,74,0.12)',
+        color: '#16a34a',
         fontFamily: "'DM Sans', sans-serif",
       }}
     >

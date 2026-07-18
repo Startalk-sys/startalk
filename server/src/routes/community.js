@@ -197,18 +197,25 @@ router.get('/:slug/chat', auth, requireMember, async (req, res) => {
   try {
     const { rows } = await db.query(
       `SELECT
-         m.id, m.content, m.media_url, m.created_at,
+         m.id, m.content, m.media_url, m.created_at, m.reply_to_id,
          u.id AS sender_id, u.role,
          COALESCE(ip.name, sp.name, np.name) AS sender_name,
          COALESCE(ip.firm, sp.industry, np.skills) AS sender_detail,
          COALESCE(ip.photo_url, sp.photo_url, np.photo_url) AS sender_photo,
-         hm.community AS home_community
+         hm.community AS home_community,
+         rm.content AS reply_to_content,
+         COALESCE(rip.name, rsp.name, rnp.name) AS reply_to_sender_name
        FROM community_chat_messages m
        JOIN users u ON u.id = m.sender_id
        LEFT JOIN investor_profiles ip ON ip.user_id = u.id
        LEFT JOIN startup_profiles  sp ON sp.user_id = u.id
        LEFT JOIN newbie_profiles   np ON np.user_id = u.id
        LEFT JOIN community_memberships hm ON hm.user_id=u.id AND hm.is_home=TRUE
+       LEFT JOIN community_chat_messages rm ON rm.id = m.reply_to_id
+       LEFT JOIN users ru ON ru.id = rm.sender_id
+       LEFT JOIN investor_profiles rip ON rip.user_id = ru.id
+       LEFT JOIN startup_profiles  rsp ON rsp.user_id = ru.id
+       LEFT JOIN newbie_profiles   rnp ON rnp.user_id = ru.id
        WHERE m.community=$1 AND m.created_at < $2
        ORDER BY m.created_at DESC
        LIMIT 50`,
@@ -224,14 +231,14 @@ router.get('/:slug/chat', auth, requireMember, async (req, res) => {
 // POST /api/community/:slug/chat
 router.post('/:slug/chat', auth, requireMember, async (req, res) => {
   const { slug } = req.params;
-  const { content, media_url } = req.body;
+  const { content, media_url, reply_to_id } = req.body;
   if (!content?.trim() && !media_url) return res.status(400).json({ error: 'content or media required' });
   if (content && content.length > 1000) return res.status(400).json({ error: 'Message too long' });
   try {
     const { rows: [msg] } = await db.query(
-      `INSERT INTO community_chat_messages (community, sender_id, content, media_url)
-       VALUES ($1,$2,$3,$4) RETURNING id, content, media_url, created_at`,
-      [slug, req.user.id, content?.trim() || '', media_url || null]
+      `INSERT INTO community_chat_messages (community, sender_id, content, media_url, reply_to_id)
+       VALUES ($1,$2,$3,$4,$5) RETURNING id, content, media_url, created_at, reply_to_id`,
+      [slug, req.user.id, content?.trim() || '', media_url || null, reply_to_id || null]
     );
     // get sender meta for broadcast
     const { rows: [u] } = await db.query(
@@ -430,18 +437,25 @@ router.post('/:slug/posts/:id/like', auth, requireMember, async (req, res) => {
 router.get('/:slug/posts/:id/comments', auth, requireMember, async (req, res) => {
   try {
     const { rows } = await db.query(
-      `SELECT cc.id, cc.body, cc.media_url, cc.created_at,
+      `SELECT cc.id, cc.body, cc.media_url, cc.created_at, cc.reply_to_id,
          cc.author_id,
          cc.author_id=$2 AS is_mine,
          COALESCE(ip.name,sp.name,np.name) AS author_name,
          COALESCE(ip.photo_url,sp.photo_url,np.photo_url) AS author_photo,
-         hm.community AS home_community
+         hm.community AS home_community,
+         rc.body AS reply_to_body,
+         COALESCE(rip.name,rsp.name,rnp.name) AS reply_to_author_name
        FROM community_comments cc
        JOIN users u ON u.id=cc.author_id
        LEFT JOIN investor_profiles ip ON ip.user_id=u.id
        LEFT JOIN startup_profiles  sp ON sp.user_id=u.id
        LEFT JOIN newbie_profiles   np ON np.user_id=u.id
        LEFT JOIN community_memberships hm ON hm.user_id=u.id AND hm.is_home=TRUE
+       LEFT JOIN community_comments rc ON rc.id = cc.reply_to_id
+       LEFT JOIN users ru ON ru.id = rc.author_id
+       LEFT JOIN investor_profiles rip ON rip.user_id = ru.id
+       LEFT JOIN startup_profiles  rsp ON rsp.user_id = ru.id
+       LEFT JOIN newbie_profiles   rnp ON rnp.user_id = ru.id
        WHERE cc.post_id=$1 AND cc.flagged=FALSE
        ORDER BY cc.created_at`,
       [req.params.id, req.user.id]
@@ -454,13 +468,13 @@ router.get('/:slug/posts/:id/comments', auth, requireMember, async (req, res) =>
 
 // POST /api/community/:slug/posts/:id/comments
 router.post('/:slug/posts/:id/comments', auth, requireMember, async (req, res) => {
-  const { body, media_url } = req.body;
+  const { body, media_url, reply_to_id } = req.body;
   if (!body?.trim() && !media_url) return res.status(400).json({ error: 'body or media required' });
   try {
     const { rows: [c] } = await db.query(
-      `INSERT INTO community_comments (post_id, author_id, body, media_url) VALUES ($1,$2,$3,$4)
-       RETURNING id, body, media_url, created_at`,
-      [req.params.id, req.user.id, body?.trim()||'', media_url||null]
+      `INSERT INTO community_comments (post_id, author_id, body, media_url, reply_to_id) VALUES ($1,$2,$3,$4,$5)
+       RETURNING id, body, media_url, created_at, reply_to_id`,
+      [req.params.id, req.user.id, body?.trim()||'', media_url||null, reply_to_id||null]
     );
     const name = await senderName(req.user.id);
     const { rows: [cph] } = await db.query(
@@ -695,17 +709,24 @@ router.get('/groups/:id/chat', auth, async (req, res) => {
     );
     if (!me) return res.status(403).json({ error: 'Not a member' });
     const { rows } = await db.query(
-      `SELECT m.id, m.content, m.media_url, m.created_at,
+      `SELECT m.id, m.content, m.media_url, m.created_at, m.reply_to_id,
          u.id AS sender_id,
          COALESCE(ip.name,sp.name,np.name) AS sender_name,
          COALESCE(ip.photo_url,sp.photo_url,np.photo_url) AS sender_photo,
-         hm.community AS home_community
+         hm.community AS home_community,
+         rm.content AS reply_to_content,
+         COALESCE(rip.name,rsp.name,rnp.name) AS reply_to_sender_name
        FROM community_chat_messages m
        JOIN users u ON u.id=m.sender_id
        LEFT JOIN investor_profiles ip ON ip.user_id=u.id
        LEFT JOIN startup_profiles  sp ON sp.user_id=u.id
        LEFT JOIN newbie_profiles   np ON np.user_id=u.id
        LEFT JOIN community_memberships hm ON hm.user_id=u.id AND hm.is_home=TRUE
+       LEFT JOIN community_chat_messages rm ON rm.id = m.reply_to_id
+       LEFT JOIN users ru ON ru.id = rm.sender_id
+       LEFT JOIN investor_profiles rip ON rip.user_id = ru.id
+       LEFT JOIN startup_profiles  rsp ON rsp.user_id = ru.id
+       LEFT JOIN newbie_profiles   rnp ON rnp.user_id = ru.id
        WHERE m.group_id=$1
        ORDER BY m.created_at DESC LIMIT 100`,
       [req.params.id]
@@ -718,7 +739,7 @@ router.get('/groups/:id/chat', auth, async (req, res) => {
 
 // POST /api/community/groups/:id/chat
 router.post('/groups/:id/chat', auth, async (req, res) => {
-  const { content, media_url } = req.body;
+  const { content, media_url, reply_to_id } = req.body;
   if (!content?.trim() && !media_url) return res.status(400).json({ error: 'content or media required' });
   try {
     const { rows: [me] } = await db.query(
@@ -727,9 +748,9 @@ router.post('/groups/:id/chat', auth, async (req, res) => {
     );
     if (!me) return res.status(403).json({ error: 'Not a member' });
     const { rows: [msg] } = await db.query(
-      `INSERT INTO community_chat_messages (group_id, sender_id, content, media_url)
-       VALUES ($1,$2,$3,$4) RETURNING id, content, media_url, created_at`,
-      [req.params.id, req.user.id, content?.trim() || '', media_url || null]
+      `INSERT INTO community_chat_messages (group_id, sender_id, content, media_url, reply_to_id)
+       VALUES ($1,$2,$3,$4,$5) RETURNING id, content, media_url, created_at, reply_to_id`,
+      [req.params.id, req.user.id, content?.trim() || '', media_url || null, reply_to_id || null]
     );
     const name = await senderName(req.user.id);
     const { rows: [hm] } = await db.query(
