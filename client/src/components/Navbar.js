@@ -172,12 +172,20 @@ export default function Navbar() {
   const [showContact, setShowContact] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [isCompact, setIsCompact] = useState(false);
   const userMenuRef = useRef(null);
 
   useEffect(() => {
     const h = (e) => { if (userMenuRef.current && !userMenuRef.current.contains(e.target)) setShowUserMenu(false); };
     document.addEventListener('mousedown', h);
     return () => document.removeEventListener('mousedown', h);
+  }, []);
+
+  useEffect(() => {
+    const check = () => setIsCompact(window.innerWidth < 1100);
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
   }, []);
 
   const navLinks = user?.role === 'newbie' ? newbieNavLinks : baseNavLinks;
@@ -358,18 +366,13 @@ export default function Navbar() {
           boxShadow: pillShadow,
         }}
       >
-        {/* Logo circle */}
+        {/* Logo */}
         <Link
           href="/dashboard"
-          className="flex items-center justify-center flex-shrink-0 transition-opacity hover:opacity-80"
-          style={{
-            width: '36px', height: '36px',
-            borderRadius: '50%',
-            backgroundColor: isDark ? 'rgba(59,111,245,0.20)' : 'var(--primary-50)',
-            border: isDark ? '1px solid rgba(59,111,245,0.40)' : '1px solid var(--primary-100)',
-          }}
+          className="flex items-center flex-shrink-0 transition-opacity hover:opacity-80"
+          style={{ padding: '0 6px' }}
         >
-          <img src="/logo.svg" alt="StarTalk" style={{ height: '20px', width: 'auto', filter: logoFilter }} />
+          <img src="/logo.svg" alt="StarTalk" style={{ height: '28px', width: 'auto', filter: logoFilter }} />
         </Link>
 
         {/* Nav links */}
@@ -380,9 +383,10 @@ export default function Navbar() {
               <Link
                 key={href}
                 href={href}
+                title={label}
                 className="flex items-center gap-1.5 transition-all whitespace-nowrap"
                 style={{
-                  padding: '6px 11px',
+                  padding: isCompact ? '7px 9px' : '6px 11px',
                   borderRadius: '999px',
                   fontSize: '11px',
                   fontWeight: 700,
@@ -393,8 +397,8 @@ export default function Navbar() {
                   backgroundColor: active ? activeBg : 'transparent',
                 }}
               >
-                <Icon style={{ width: 12, height: 12, flexShrink: 0 }} />
-                {label}
+                <Icon style={{ width: 13, height: 13, flexShrink: 0 }} />
+                {!isCompact && label}
               </Link>
             );
           })}
@@ -402,9 +406,10 @@ export default function Navbar() {
           {/* Alerts */}
           <Link
             href="/notifications"
+            title="Alerts"
             className="flex items-center gap-1.5 transition-all whitespace-nowrap"
             style={{
-              padding: '6px 11px',
+              padding: isCompact ? '7px 9px' : '6px 11px',
               borderRadius: '999px',
               fontSize: '11px',
               fontWeight: 700,
@@ -416,7 +421,7 @@ export default function Navbar() {
             }}
           >
             <div className="relative flex-shrink-0">
-              <Bell style={{ width: 12, height: 12 }} />
+              <Bell style={{ width: 13, height: 13 }} />
               {unreadCount > 0 && (
                 <span
                   className="absolute flex items-center justify-center font-bold"
@@ -433,7 +438,7 @@ export default function Navbar() {
                 </span>
               )}
             </div>
-            ALERTS
+            {!isCompact && 'ALERTS'}
           </Link>
         </div>
 
@@ -481,25 +486,28 @@ export default function Navbar() {
                 textTransform: 'uppercase',
                 fontFamily: "'DM Sans', sans-serif",
                 color: userPillTxt,
-                opacity: 0.7,
+                opacity: isCompact ? 1 : 0.7,
                 flexShrink: 0,
               }}
             >
               {roleLabel[user?.role] || user?.role}
             </span>
-            {/* Dot divider */}
-            <span style={{ width: '3px', height: '3px', borderRadius: '50%', backgroundColor: userPillTxt, opacity: 0.4, flexShrink: 0 }} />
-            {/* Email */}
-            <span
-              style={{
-                fontSize: '11.5px',
-                fontWeight: 600,
-                fontFamily: "'DM Sans', sans-serif",
-                color: userPillTxt,
-              }}
-            >
-              {user?.email}
-            </span>
+            {/* Dot divider + Email — hidden when compact */}
+            {!isCompact && (
+              <>
+                <span style={{ width: '3px', height: '3px', borderRadius: '50%', backgroundColor: userPillTxt, opacity: 0.4, flexShrink: 0 }} />
+                <span
+                  style={{
+                    fontSize: '11.5px',
+                    fontWeight: 600,
+                    fontFamily: "'DM Sans', sans-serif",
+                    color: userPillTxt,
+                  }}
+                >
+                  {user?.email}
+                </span>
+              </>
+            )}
           </button>
 
           {showUserMenu && (
@@ -557,7 +565,7 @@ export default function Navbar() {
         }}
       >
         <Link href="/dashboard" className="flex items-center">
-          <img src="/logo.svg" alt="StarTalk" style={{ height: '20px', width: 'auto', filter: logoFilter }} />
+          <img src="/logo.svg" alt="StarTalk" style={{ height: '24px', width: 'auto', filter: logoFilter }} />
         </Link>
         <div className="flex items-center gap-1">
           <button
