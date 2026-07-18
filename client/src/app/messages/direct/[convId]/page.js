@@ -266,7 +266,7 @@ export default function DirectChatPage() {
 
       {/* Chat header — on mobile pushed below the 48px top navbar bar */}
       <div
-        className="fixed top-[66px] md:top-[88px] left-0 right-0 z-40 flex items-center gap-3 px-4 py-3 border-b"
+        className="fixed top-[56px] md:top-[64px] left-0 right-0 z-40 flex items-center gap-3 px-4 py-3 border-b"
         style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)' }}
       >
         <button onClick={() => router.push('/messages')} className="btn-ghost p-2 rounded-full">
@@ -308,7 +308,7 @@ export default function DirectChatPage() {
 
       {/* Message list */}
       <main
-        className="flex-1 overflow-y-auto px-4 pb-32 md:pb-24 pt-[126px] md:pt-[152px]"
+        className="flex-1 overflow-y-auto px-4 pb-32 md:pb-24 pt-[116px] md:pt-[128px]"
       >
         <div className="max-w-2xl mx-auto py-4 space-y-3">
           {messages.length === 0 && (
