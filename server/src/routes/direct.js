@@ -155,7 +155,26 @@ router.post('/:id/messages', auth, async (req, res) => {
       [req.user.id]
     );
 
-    const msgWithName = { ...msg, content: content?.trim() || '', media_url: media_url || null, reply_to_id: reply_to_id || null, sender_name: sender?.name || '', sender_photo: sender?.photo_url || null };
+    let reply_to_content = null;
+    let reply_to_sender_name = null;
+    if (reply_to_id) {
+      const { rows: [rMsg] } = await db.query(
+        `SELECT dm.content,
+                COALESCE(ip.name, sp.name, np.name, u.email) AS sender_name
+         FROM direct_messages dm
+         JOIN users u ON u.id = dm.sender_id
+         LEFT JOIN investor_profiles ip ON ip.user_id = u.id
+         LEFT JOIN startup_profiles  sp ON sp.user_id = u.id
+         LEFT JOIN newbie_profiles   np ON np.user_id = u.id
+         WHERE dm.id = $1`, [reply_to_id]
+      );
+      if (rMsg) {
+        reply_to_content = rMsg.content ? decrypt(rMsg.content) : '';
+        reply_to_sender_name = rMsg.sender_name;
+      }
+    }
+
+    const msgWithName = { ...msg, content: content?.trim() || '', media_url: media_url || null, reply_to_id: reply_to_id || null, reply_to_content, reply_to_sender_name, sender_name: sender?.name || '', sender_photo: sender?.photo_url || null };
 
     // Emit to both participants
     const partnerId = conv.user_a_id === req.user.id ? conv.user_b_id : conv.user_a_id;

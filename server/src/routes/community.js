@@ -261,7 +261,21 @@ router.post('/:slug/chat', auth, requireMember, async (req, res) => {
        LEFT JOIN newbie_profiles   np ON np.user_id=u.id
        WHERE u.id=$1`, [req.user.id]
     );
-    const full = { ...msg, sender_id: req.user.id, media_url: msg.media_url, sender_photo: photo?.sender_photo || null, ...u };
+    let reply_to_content = null;
+    let reply_to_sender_name = null;
+    if (reply_to_id) {
+      const { rows: [rMsg] } = await db.query(
+        `SELECT m.content, COALESCE(ip.name,sp.name,np.name) AS sender_name
+         FROM community_chat_messages m
+         JOIN users ru ON ru.id = m.sender_id
+         LEFT JOIN investor_profiles ip ON ip.user_id=ru.id
+         LEFT JOIN startup_profiles  sp ON sp.user_id=ru.id
+         LEFT JOIN newbie_profiles   np ON np.user_id=ru.id
+         WHERE m.id=$1`, [reply_to_id]
+      );
+      if (rMsg) { reply_to_content = rMsg.content; reply_to_sender_name = rMsg.sender_name; }
+    }
+    const full = { ...msg, sender_id: req.user.id, media_url: msg.media_url, sender_photo: photo?.sender_photo || null, reply_to_content, reply_to_sender_name, ...u };
     getIO().to(`community:${slug}`).emit('community:message', { community: slug, message: full });
     res.status(201).json(full);
   } catch (err) {
@@ -444,7 +458,9 @@ router.get('/:slug/posts/:id/comments', auth, requireMember, async (req, res) =>
          COALESCE(ip.photo_url,sp.photo_url,np.photo_url) AS author_photo,
          hm.community AS home_community,
          rc.body AS reply_to_body,
-         COALESCE(rip.name,rsp.name,rnp.name) AS reply_to_author_name
+         COALESCE(rip.name,rsp.name,rnp.name) AS reply_to_author_name,
+         (SELECT COUNT(*)::int FROM community_comment_likes cl WHERE cl.comment_id=cc.id) AS likes,
+         EXISTS(SELECT 1 FROM community_comment_likes cl WHERE cl.comment_id=cc.id AND cl.user_id=$2) AS liked
        FROM community_comments cc
        JOIN users u ON u.id=cc.author_id
        LEFT JOIN investor_profiles ip ON ip.user_id=u.id
@@ -501,6 +517,30 @@ router.post('/:slug/posts/:id/comments', auth, requireMember, async (req, res) =
     }
 
     res.status(201).json({ ...c, author_name: name, author_photo: cph?.photo || null, author_id: req.user.id, is_mine: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// POST /api/community/:slug/comments/:id/like
+router.post('/:slug/comments/:id/like', auth, async (req, res) => {
+  try {
+    const existing = await db.query(
+      `SELECT 1 FROM community_comment_likes WHERE comment_id=$1 AND user_id=$2`,
+      [req.params.id, req.user.id]
+    );
+    let liked;
+    if (existing.rows.length) {
+      await db.query(`DELETE FROM community_comment_likes WHERE comment_id=$1 AND user_id=$2`, [req.params.id, req.user.id]);
+      liked = false;
+    } else {
+      await db.query(`INSERT INTO community_comment_likes (comment_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [req.params.id, req.user.id]);
+      liked = true;
+    }
+    const { rows: [{ count }] } = await db.query(
+      `SELECT COUNT(*)::int AS count FROM community_comment_likes WHERE comment_id=$1`, [req.params.id]
+    );
+    res.json({ liked, likes: count });
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
   }
@@ -765,7 +805,21 @@ router.post('/groups/:id/chat', auth, async (req, res) => {
        LEFT JOIN newbie_profiles   np ON np.user_id=u.id
        WHERE u.id=$1`, [req.user.id]
     );
-    const full = { ...msg, sender_id: req.user.id, sender_name: name, media_url: msg.media_url, sender_photo: ph?.sender_photo || null, ...hm };
+    let grp_reply_content = null;
+    let grp_reply_sender_name = null;
+    if (reply_to_id) {
+      const { rows: [rMsg] } = await db.query(
+        `SELECT m.content, COALESCE(ip.name,sp.name,np.name) AS sender_name
+         FROM community_chat_messages m
+         JOIN users ru ON ru.id = m.sender_id
+         LEFT JOIN investor_profiles ip ON ip.user_id=ru.id
+         LEFT JOIN startup_profiles  sp ON sp.user_id=ru.id
+         LEFT JOIN newbie_profiles   np ON np.user_id=ru.id
+         WHERE m.id=$1`, [reply_to_id]
+      );
+      if (rMsg) { grp_reply_content = rMsg.content; grp_reply_sender_name = rMsg.sender_name; }
+    }
+    const full = { ...msg, sender_id: req.user.id, sender_name: name, media_url: msg.media_url, sender_photo: ph?.sender_photo || null, reply_to_content: grp_reply_content, reply_to_sender_name: grp_reply_sender_name, ...hm };
     getIO().to(`group:${req.params.id}`).emit('community:message', { group_id: req.params.id, message: full });
     res.status(201).json(full);
 

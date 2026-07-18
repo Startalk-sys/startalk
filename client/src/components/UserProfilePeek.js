@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { X, TrendingUp, Briefcase, Lightbulb, FileText, Heart, MessageCircle, ArrowRight } from 'lucide-react';
+import { X, TrendingUp, Briefcase, Lightbulb, FileText, Heart, MessageCircle, ArrowRight, Send } from 'lucide-react';
 import api from '@/lib/api';
+import toast from 'react-hot-toast';
 
 const roleLabel = { investor: 'Investor', startup: 'Founder', newbie: 'Newbie' };
 const roleIcon  = { investor: TrendingUp, startup: Briefcase, newbie: Lightbulb };
@@ -18,10 +19,25 @@ function timeAgo(d) {
 
 const communityLabel = { investor: 'Investor', startup: 'Startup', newbie: 'Newbie' };
 
-export default function UserProfilePeek({ userId, name, photo, role, onClose }) {
+export default function UserProfilePeek({ userId, name, photo, role, onClose, currentUserId }) {
   const router = useRouter();
   const [posts, setPosts] = useState([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
+  const [chatLoading, setChatLoading] = useState(false);
+
+  const startChat = async () => {
+    if (!userId) return;
+    setChatLoading(true);
+    try {
+      const { data } = await api.post('/direct/start', { user_id: userId });
+      onClose();
+      router.push(`/messages/direct/${data.conversation_id}`);
+    } catch {
+      toast.error('Failed to open chat');
+    } finally {
+      setChatLoading(false);
+    }
+  };
 
   const Icon  = roleIcon[role]  || FileText;
   const color = roleColor[role] || 'var(--primary)';
@@ -90,6 +106,21 @@ export default function UserProfilePeek({ userId, name, photo, role, onClose }) 
               )}
             </div>
           </div>
+
+          {/* Chat button */}
+          {userId && userId !== currentUserId && (
+            <button
+              onClick={startChat}
+              disabled={chatLoading}
+              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl font-semibold text-sm mb-5 transition-all"
+              style={{ backgroundColor: 'var(--primary)', color: '#fff', opacity: chatLoading ? 0.7 : 1 }}
+            >
+              {chatLoading
+                ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                : <Send className="w-4 h-4" />}
+              Send Message
+            </button>
+          )}
 
           {/* Posts section */}
           <div>

@@ -257,6 +257,13 @@ function PostCard({ post, slug, onLike, onDelete, onAvatarClick, postRef }) {
     setComments(c => c.filter(x => x.id !== id));
   };
 
+  const likeComment = async (id) => {
+    try {
+      const { data } = await api.post(`/community/${slug}/comments/${id}/like`);
+      setComments(c => c.map(x => x.id === id ? { ...x, liked: data.liked, likes: data.likes } : x));
+    } catch { /* silent */ }
+  };
+
   const isLookingFor = post.post_type === 'looking_for';
 
   return (
@@ -362,15 +369,16 @@ function PostCard({ post, slug, onLike, onDelete, onAvatarClick, postRef }) {
                   </span>
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px]" style={{color:'var(--text-muted)'}}>{timeAgo(c.created_at)}</span>
-                    <button
-                      onClick={() => startCommentReply(c)}
-                      className="opacity-0 group-hover/comment:opacity-100 transition-opacity"
-                      style={{ color: 'var(--text-muted)' }} title="Reply">
-                      <CornerUpLeft className="w-3 h-3" />
-                    </button>
                     {c.is_mine&&<button onClick={()=>delComment(c.id)} style={{color:'#dc2626'}}><Trash2 className="w-3 h-3"/></button>}
                   </div>
                 </div>
+                {c.reply_to_body && (
+                  <div className="px-2 py-1 rounded-lg mt-0.5 mb-1 text-[10px] truncate"
+                    style={{ backgroundColor: 'var(--border)', borderLeft: '2px solid var(--primary)', color: 'var(--text-secondary)' }}>
+                    <span className="font-semibold" style={{ color: 'var(--primary)' }}>{c.reply_to_author_name}</span>
+                    {': '}{c.reply_to_body}
+                  </div>
+                )}
                 {c.body && <p className="text-xs mt-0.5" style={{color:'var(--text-secondary)'}}>{c.body}</p>}
                 {c.media_url && (
                   <img src={c.media_url} alt="comment media"
@@ -378,6 +386,23 @@ function PostCard({ post, slug, onLike, onDelete, onAvatarClick, postRef }) {
                     style={{ maxHeight: '140px', maxWidth: '100%' }}
                   />
                 )}
+                <div className="flex items-center gap-3 mt-1.5">
+                  <button
+                    onClick={() => likeComment(c.id)}
+                    className="flex items-center gap-1 text-[10px] font-semibold transition-colors"
+                    style={{ color: c.liked ? '#ef4444' : 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                  >
+                    <Heart className="w-3 h-3" style={{ fill: c.liked ? '#ef4444' : 'none' }} />
+                    {c.likes > 0 && c.likes}
+                  </button>
+                  <button
+                    onClick={() => startCommentReply(c)}
+                    className="flex items-center gap-1 text-[10px] font-semibold"
+                    style={{ color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                  >
+                    <CornerUpLeft className="w-3 h-3" /> Reply
+                  </button>
+                </div>
               </div>
             </div>
           ))}
@@ -786,6 +811,7 @@ function GroupChatPanel({ group, myUserId, socket, onStartCall, onClose, communi
           photo={peekUser.photo}
           role={peekUser.role}
           onClose={() => setPeekUser(null)}
+          currentUserId={myUserId}
         />
       )}
       {showAddMember && (
@@ -1059,6 +1085,7 @@ function CommunityPageInner() {
           photo={peekUser.photo}
           role={peekUser.role}
           onClose={() => setPeekUser(null)}
+          currentUserId={user.id}
         />
       )}
 

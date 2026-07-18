@@ -199,6 +199,7 @@ export default function DirectChatPage() {
           photo={peekProfile.photo}
           role={peekProfile.role}
           onClose={() => setPeekProfile(null)}
+          currentUserId={user.id}
         />
       )}
 
