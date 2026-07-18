@@ -10,7 +10,7 @@ import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import {
   LayoutDashboard, GitMerge, MessageCircle, User,
-  LogOut, Sun, Moon, Rocket, Bell, X, Video, Users,
+  LogOut, Sun, Moon, Bell, X, Video, Users,
   TrendingUp, Lightbulb, UserCheck, UserX, Mail, Send, MoreHorizontal,
   MessageSquare,
 } from 'lucide-react';
@@ -33,6 +33,63 @@ const newbieNavLinks = [
 ];
 
 // (NotificationPanel removed — notifications now live at /notifications)
+
+/* ── StarTalk wordmark logo ─────────────────────────────────────── */
+function StarTalkLogo({ size = 'md' }) {
+  const h = size === 'sm' ? 22 : 28;
+  const fs = size === 'sm' ? 20 : 26;
+  const bub = size === 'sm' ? 20 : 26;
+  const r = Math.round(bub * 0.3);
+  const dot = size === 'sm' ? 2 : 2.6;
+  const gap = size === 'sm' ? 3.5 : 4.5;
+  const cx1 = bub / 2 - gap;
+  const cx2 = bub / 2;
+  const cx3 = bub / 2 + gap;
+  const cy = bub * 0.44;
+  const tailW = bub * 0.28;
+  const tailH = bub * 0.22;
+
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', lineHeight: 1, userSelect: 'none' }}>
+      {/* "st" */}
+      <span style={{
+        fontFamily: "'DM Sans', sans-serif",
+        fontSize: fs,
+        fontWeight: 700,
+        color: 'var(--text-primary)',
+        letterSpacing: '-0.02em',
+        lineHeight: 1,
+      }}>st</span>
+
+      {/* chat-bubble "a" */}
+      <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-start', margin: '0 1px', position: 'relative' }}>
+        <svg width={bub} height={h} viewBox={`0 0 ${bub} ${h}`} fill="none" xmlns="http://www.w3.org/2000/svg" style={{ display: 'block' }}>
+          {/* bubble body */}
+          <rect x="0" y="0" width={bub} height={bub} rx={r} ry={r} fill="#5B63F5" />
+          {/* 3 dots */}
+          <circle cx={cx1} cy={cy} r={dot} fill="white" />
+          <circle cx={cx2} cy={cy} r={dot} fill="white" />
+          <circle cx={cx3} cy={cy} r={dot} fill="white" />
+          {/* tail pointing bottom-left */}
+          <polygon
+            points={`${tailW},${bub} 0,${bub + tailH} 0,${bub}`}
+            fill="#5B63F5"
+          />
+        </svg>
+      </span>
+
+      {/* "rtalk" */}
+      <span style={{
+        fontFamily: "'DM Sans', sans-serif",
+        fontSize: fs,
+        fontWeight: 700,
+        color: 'var(--text-primary)',
+        letterSpacing: '-0.02em',
+        lineHeight: 1,
+      }}>rtalk</span>
+    </span>
+  );
+}
 
 // ── Contact Us Modal ─────────────────────────────────────────────
 function ContactModal({ user, onClose }) {
@@ -305,13 +362,8 @@ export default function Navbar() {
         style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', backdropFilter: 'blur(12px)' }}
       >
         {/* Logo */}
-        <Link href="/dashboard" className="flex items-center gap-2.5 flex-shrink-0">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'var(--primary)' }}>
-            <Rocket className="w-4 h-4 text-white" />
-          </div>
-          <span className="text-lg font-extrabold tracking-tight" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
-            Star<span style={{ color: 'var(--primary)' }}>Talk</span>
-          </span>
+        <Link href="/dashboard" className="flex items-center flex-shrink-0">
+          <StarTalkLogo size="md" />
         </Link>
 
         {/* Center nav links */}

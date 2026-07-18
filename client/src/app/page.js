@@ -1,7 +1,37 @@
 'use client';
 import Link from 'next/link';
 import { useTheme } from '@/context/ThemeContext';
-import { Rocket, Video, Users, Star, Sun, Moon, ArrowRight, Zap, Shield, CheckCircle } from 'lucide-react';
+import { Video, Users, Star, Sun, Moon, ArrowRight, Zap, Shield, CheckCircle } from 'lucide-react';
+
+function StarTalkLogo({ size = 'md' }) {
+  const h = size === 'sm' ? 22 : 28;
+  const fs = size === 'sm' ? 20 : 26;
+  const bub = size === 'sm' ? 20 : 26;
+  const r = Math.round(bub * 0.3);
+  const dot = size === 'sm' ? 2 : 2.6;
+  const gap = size === 'sm' ? 3.5 : 4.5;
+  const cx1 = bub / 2 - gap;
+  const cx2 = bub / 2;
+  const cx3 = bub / 2 + gap;
+  const cy = bub * 0.44;
+  const tailW = bub * 0.28;
+  const tailH = bub * 0.22;
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', lineHeight: 1, userSelect: 'none' }}>
+      <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: fs, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em', lineHeight: 1 }}>st</span>
+      <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-start', margin: '0 1px', position: 'relative' }}>
+        <svg width={bub} height={h} viewBox={`0 0 ${bub} ${h}`} fill="none" xmlns="http://www.w3.org/2000/svg" style={{ display: 'block' }}>
+          <rect x="0" y="0" width={bub} height={bub} rx={r} ry={r} fill="#5B63F5" />
+          <circle cx={cx1} cy={cy} r={dot} fill="white" />
+          <circle cx={cx2} cy={cy} r={dot} fill="white" />
+          <circle cx={cx3} cy={cy} r={dot} fill="white" />
+          <polygon points={`${tailW},${bub} 0,${bub + tailH} 0,${bub}`} fill="#5B63F5" />
+        </svg>
+      </span>
+      <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: fs, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em', lineHeight: 1 }}>rtalk</span>
+    </span>
+  );
+}
 
 const features = [
   { icon: Video,  title: '120-Second Pitches', desc: 'No decks. No cold emails. Just a live face-to-face pitch that gets to the point.' },
@@ -118,19 +148,8 @@ export default function HomePage() {
         }}
       >
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-2.5 flex-shrink-0">
-          <div
-            className="w-9 h-9 rounded-xl flex items-center justify-center"
-            style={{ backgroundColor: 'var(--primary)' }}
-          >
-            <Rocket className="w-4.5 h-4.5 text-white w-[18px] h-[18px]" />
-          </div>
-          <span
-            className="text-xl font-extrabold tracking-tight"
-            style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}
-          >
-            Star<span style={{ color: 'var(--primary)' }}>Talk</span>
-          </span>
+        <Link href="/" className="flex items-center flex-shrink-0">
+          <StarTalkLogo />
         </Link>
 
         {/* Center links */}
