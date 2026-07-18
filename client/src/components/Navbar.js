@@ -182,6 +182,29 @@ export default function Navbar() {
 
   const navLinks = user?.role === 'newbie' ? newbieNavLinks : baseNavLinks;
 
+  const roleLabel = { investor: 'Investor', startup: 'Founder', newbie: 'Newbie' };
+
+  /* ── Theme-aware pill tokens ── */
+  const isDark = theme === 'dark';
+  const pillBg     = isDark ? 'linear-gradient(135deg,#0E1E48 0%,#091525 100%)' : '#FFFFFF';
+  const pillBorder = isDark ? '1px solid rgba(59,111,245,0.30)' : '1px solid #E2E6F0';
+  const pillShadow = isDark
+    ? '0 8px 40px rgba(46,95,217,0.22),0 1px 0 rgba(255,255,255,0.06) inset'
+    : '0 4px 24px rgba(0,0,0,0.09),0 1px 0 rgba(255,255,255,0.9) inset';
+  const linkColor  = isDark ? 'rgba(255,255,255,0.60)' : 'var(--text-secondary)';
+  const activeBg   = isDark ? '#FFFFFF'          : 'var(--primary)';
+  const activeTxt  = isDark ? '#091525'          : '#FFFFFF';
+  const logoFilter = isDark ? 'brightness(0) invert(1)' : 'none';
+  /* User pill — inverted from nav bg for contrast */
+  const userPillBg  = isDark ? '#FFFFFF'          : 'var(--primary)';
+  const userPillTxt = isDark ? '#091525'          : '#FFFFFF';
+  /* Dropdown */
+  const dropBg     = isDark ? 'linear-gradient(135deg,#0E1E48 0%,#091525 100%)' : '#FFFFFF';
+  const dropBorder = isDark ? '1px solid rgba(59,111,245,0.28)' : '1px solid #E2E6F0';
+  const dropShadow = isDark ? '0 16px 48px rgba(46,95,217,0.25)' : '0 8px 32px rgba(0,0,0,0.12)';
+  const dropText   = isDark ? 'rgba(255,255,255,0.82)' : 'var(--text-primary)';
+  const dropDivider= isDark ? 'rgba(59,111,245,0.18)' : 'var(--border)';
+
   // Live toasts for all incoming notifications
   useEffect(() => {
     if (!socket) return;
@@ -321,18 +344,18 @@ export default function Navbar() {
 
       {/* ── Desktop: floating pill navbar ── */}
       <nav
-        className="hidden md:flex fixed z-50 items-center gap-1.5 px-2"
+        className="hidden md:flex fixed z-50 items-center gap-2 px-2"
         style={{
           top: '16px',
           left: '50%',
           transform: 'translateX(-50%)',
-          width: 'calc(100% - 48px)',
-          maxWidth: '860px',
+          width: 'max-content',
+          maxWidth: 'calc(100vw - 40px)',
           height: '52px',
           borderRadius: '999px',
-          background: 'linear-gradient(135deg, #0E1E48 0%, #091525 100%)',
-          border: '1px solid rgba(59,111,245,0.28)',
-          boxShadow: '0 8px 40px rgba(46,95,217,0.22), 0 1px 0 rgba(255,255,255,0.06) inset',
+          background: pillBg,
+          border: pillBorder,
+          boxShadow: pillShadow,
         }}
       >
         {/* Logo circle */}
@@ -342,34 +365,32 @@ export default function Navbar() {
           style={{
             width: '36px', height: '36px',
             borderRadius: '50%',
-            backgroundColor: 'rgba(59,111,245,0.20)',
-            border: '1px solid rgba(59,111,245,0.35)',
+            backgroundColor: isDark ? 'rgba(59,111,245,0.20)' : 'var(--primary-50)',
+            border: isDark ? '1px solid rgba(59,111,245,0.40)' : '1px solid var(--primary-100)',
           }}
         >
-          {/* Force white logo on the always-dark pill */}
-          <img src="/logo.svg" alt="StarTalk" style={{ height: '20px', width: 'auto', filter: 'brightness(0) invert(1)' }} />
+          <img src="/logo.svg" alt="StarTalk" style={{ height: '20px', width: 'auto', filter: logoFilter }} />
         </Link>
 
-        {/* Center nav links — flex-1 so they take remaining space evenly */}
-        <div className="flex items-center gap-0.5 flex-1 justify-center overflow-hidden">
+        {/* Nav links */}
+        <div className="flex items-center gap-0.5">
           {navLinks.map(({ href, label, icon: Icon }) => {
             const active = pathname.startsWith(href);
             return (
               <Link
                 key={href}
                 href={href}
-                className="flex items-center gap-1 transition-all flex-shrink-0"
+                className="flex items-center gap-1.5 transition-all whitespace-nowrap"
                 style={{
-                  padding: '6px 10px',
+                  padding: '6px 11px',
                   borderRadius: '999px',
-                  fontSize: '10.5px',
+                  fontSize: '11px',
                   fontWeight: 700,
-                  letterSpacing: '0.06em',
+                  letterSpacing: '0.055em',
                   fontFamily: "'DM Sans', sans-serif",
                   textTransform: 'uppercase',
-                  color: active ? '#0E1E48' : 'rgba(255,255,255,0.62)',
-                  backgroundColor: active ? '#FFFFFF' : 'transparent',
-                  whiteSpace: 'nowrap',
+                  color: active ? activeTxt : linkColor,
+                  backgroundColor: active ? activeBg : 'transparent',
                 }}
               >
                 <Icon style={{ width: 12, height: 12, flexShrink: 0 }} />
@@ -381,18 +402,17 @@ export default function Navbar() {
           {/* Alerts */}
           <Link
             href="/notifications"
-            className="flex items-center gap-1 transition-all flex-shrink-0"
+            className="flex items-center gap-1.5 transition-all whitespace-nowrap"
             style={{
-              padding: '6px 10px',
+              padding: '6px 11px',
               borderRadius: '999px',
-              fontSize: '10.5px',
+              fontSize: '11px',
               fontWeight: 700,
-              letterSpacing: '0.06em',
+              letterSpacing: '0.055em',
               fontFamily: "'DM Sans', sans-serif",
               textTransform: 'uppercase',
-              color: pathname.startsWith('/notifications') ? '#0E1E48' : 'rgba(255,255,255,0.62)',
-              backgroundColor: pathname.startsWith('/notifications') ? '#FFFFFF' : 'transparent',
-              whiteSpace: 'nowrap',
+              color: pathname.startsWith('/notifications') ? activeTxt : linkColor,
+              backgroundColor: pathname.startsWith('/notifications') ? activeBg : 'transparent',
             }}
           >
             <div className="relative flex-shrink-0">
@@ -417,45 +437,65 @@ export default function Navbar() {
           </Link>
         </div>
 
-        {/* Right: single user pill button → dropdown (theme / contact / logout inside) */}
+        {/* Divider */}
+        <div style={{ width: '1px', height: '22px', backgroundColor: isDark ? 'rgba(255,255,255,0.10)' : '#E2E6F0', flexShrink: 0 }} />
+
+        {/* Theme toggle — standalone, always visible */}
+        <button
+          onClick={toggle}
+          title="Toggle theme"
+          className="flex items-center justify-center flex-shrink-0 transition-all hover:opacity-80"
+          style={{
+            width: '32px', height: '32px',
+            borderRadius: '50%',
+            backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'var(--surface)',
+            border: isDark ? '1px solid rgba(255,255,255,0.10)' : '1px solid var(--border)',
+            color: isDark ? 'rgba(255,255,255,0.75)' : 'var(--text-secondary)',
+            cursor: 'pointer',
+          }}
+        >
+          {isDark ? <Sun style={{ width: 13, height: 13 }} /> : <Moon style={{ width: 13, height: 13 }} />}
+        </button>
+
+        {/* User pill → dropdown */}
         <div ref={userMenuRef} className="relative flex-shrink-0">
           <button
             onClick={() => setShowUserMenu(v => !v)}
-            className="flex items-center gap-1.5 transition-opacity hover:opacity-90"
+            className="flex items-center gap-2 transition-all hover:opacity-90"
             style={{
-              height: '34px',
-              padding: '0 14px',
+              height: '36px',
+              padding: '0 14px 0 10px',
               borderRadius: '999px',
-              backgroundColor: '#FFFFFF',
+              backgroundColor: userPillBg,
               border: 'none',
               cursor: 'pointer',
-              maxWidth: '190px',
+              whiteSpace: 'nowrap',
             }}
           >
+            {/* Role label */}
             <span
               style={{
-                fontSize: '9px',
-                fontWeight: 900,
-                letterSpacing: '0.08em',
+                fontSize: '10px',
+                fontWeight: 800,
+                letterSpacing: '0.06em',
                 textTransform: 'uppercase',
                 fontFamily: "'DM Sans', sans-serif",
-                color: '#fff',
-                backgroundColor: 'var(--primary)',
-                padding: '2px 6px',
-                borderRadius: '999px',
+                color: userPillTxt,
+                opacity: 0.7,
                 flexShrink: 0,
               }}
             >
-              {user?.role?.slice(0, 3)}
+              {roleLabel[user?.role] || user?.role}
             </span>
+            {/* Dot divider */}
+            <span style={{ width: '3px', height: '3px', borderRadius: '50%', backgroundColor: userPillTxt, opacity: 0.4, flexShrink: 0 }} />
+            {/* Email */}
             <span
-              className="truncate"
               style={{
-                fontSize: '11px',
+                fontSize: '11.5px',
                 fontWeight: 600,
                 fontFamily: "'DM Sans', sans-serif",
-                color: '#0E1E48',
-                maxWidth: '120px',
+                color: userPillTxt,
               }}
             >
               {user?.email}
@@ -466,50 +506,33 @@ export default function Navbar() {
             <div
               className="absolute right-0 mt-2 rounded-2xl overflow-hidden"
               style={{
-                background: 'linear-gradient(135deg, #0E1E48 0%, #091525 100%)',
-                border: '1px solid rgba(59,111,245,0.28)',
-                boxShadow: '0 16px 48px rgba(46,95,217,0.25)',
-                minWidth: '190px',
+                background: dropBg,
+                border: dropBorder,
+                boxShadow: dropShadow,
+                minWidth: '185px',
                 zIndex: 100,
               }}
             >
-              {/* Theme row */}
-              <button
-                onClick={() => { toggle(); setShowUserMenu(false); }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-sm"
-                style={{ color: 'rgba(255,255,255,0.82)', fontFamily: "'DM Sans', sans-serif", border: 'none', cursor: 'pointer', background: 'none' }}
-              >
-                {theme === 'dark'
-                  ? <Sun style={{ width: 14, height: 14, flexShrink: 0 }} />
-                  : <Moon style={{ width: 14, height: 14, flexShrink: 0 }} />}
-                {theme === 'dark' ? 'Light mode' : 'Dark mode'}
-              </button>
-              {/* Contact row */}
               <button
                 onClick={() => { setShowContact(true); setShowUserMenu(false); }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-sm"
-                style={{
-                  color: 'rgba(255,255,255,0.82)',
-                  fontFamily: "'DM Sans', sans-serif",
-                  border: 'none',
-                  borderTop: '1px solid rgba(59,111,245,0.20)',
-                  cursor: 'pointer',
-                  background: 'none',
-                }}
+                className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:opacity-80 transition-opacity"
+                style={{ color: dropText, fontFamily: "'DM Sans', sans-serif", border: 'none', cursor: 'pointer', background: 'none' }}
               >
                 <Mail style={{ width: 14, height: 14, flexShrink: 0 }} /> Contact Us
               </button>
-              {/* Logout row */}
               <button
                 onClick={() => { handleLogout(); setShowUserMenu(false); }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-sm"
+                className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:opacity-80 transition-opacity"
                 style={{
                   color: '#ef4444',
                   fontFamily: "'DM Sans', sans-serif",
-                  border: 'none',
-                  borderTop: '1px solid rgba(59,111,245,0.20)',
+                  borderTop: `1px solid ${dropDivider}`,
                   cursor: 'pointer',
                   background: 'none',
+                  border: 'none',
+                  borderTopWidth: '1px',
+                  borderTopStyle: 'solid',
+                  borderTopColor: dropDivider,
                 }}
               >
                 <LogOut style={{ width: 14, height: 14, flexShrink: 0 }} /> Log out
@@ -519,37 +542,61 @@ export default function Navbar() {
         </div>
       </nav>
 
-      {/* ── Mobile: slim top branding bar ── */}
+      {/* ── Mobile: floating pill top bar ── */}
       <div
-        className="md:hidden fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 border-b"
+        className="md:hidden fixed z-50 flex items-center justify-between px-3"
         style={{
-          height: '48px',
-          backgroundColor: 'var(--card)',
-          borderColor: 'var(--border)',
+          top: '10px',
+          left: '12px',
+          right: '12px',
+          height: '46px',
+          borderRadius: '999px',
+          background: pillBg,
+          border: pillBorder,
+          boxShadow: pillShadow,
         }}
       >
-        <Link href="/dashboard">
-          <StarTalkLogo size="sm" />
+        <Link href="/dashboard" className="flex items-center">
+          <img src="/logo.svg" alt="StarTalk" style={{ height: '20px', width: 'auto', filter: logoFilter }} />
         </Link>
         <div className="flex items-center gap-1">
           <button
             onClick={toggle}
-            className="p-2 rounded-full"
-            style={{ color: 'var(--text-secondary)' }}
+            className="flex items-center justify-center"
+            style={{
+              width: '32px', height: '32px',
+              borderRadius: '50%',
+              backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'var(--surface)',
+              border: isDark ? '1px solid rgba(255,255,255,0.10)' : '1px solid var(--border)',
+              color: isDark ? 'rgba(255,255,255,0.75)' : 'var(--text-secondary)',
+              cursor: 'pointer',
+            }}
             aria-label="Toggle theme"
           >
-            {theme === 'dark' ? <Sun className="w-4.5 h-4.5" style={{ width: 18, height: 18 }} /> : <Moon className="w-4.5 h-4.5" style={{ width: 18, height: 18 }} />}
+            {isDark ? <Sun style={{ width: 14, height: 14 }} /> : <Moon style={{ width: 14, height: 14 }} />}
           </button>
           <Link
             href="/notifications"
-            className="relative p-2 rounded-full"
-            style={{ color: 'var(--text-secondary)' }}
+            className="relative flex items-center justify-center"
+            style={{
+              width: '32px', height: '32px',
+              borderRadius: '50%',
+              backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'var(--surface)',
+              border: isDark ? '1px solid rgba(255,255,255,0.10)' : '1px solid var(--border)',
+              color: isDark ? 'rgba(255,255,255,0.75)' : 'var(--text-secondary)',
+            }}
           >
-            <Bell className="w-5 h-5" />
+            <Bell style={{ width: 15, height: 15 }} />
             {unreadCount > 0 && (
               <span
-                className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full text-white text-[8px] font-bold flex items-center justify-center"
-                style={{ backgroundColor: 'var(--primary)' }}
+                className="absolute flex items-center justify-center font-bold text-white"
+                style={{
+                  top: '1px', right: '1px',
+                  width: '13px', height: '13px',
+                  fontSize: '7px',
+                  borderRadius: '50%',
+                  backgroundColor: '#ef4444',
+                }}
               >
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
@@ -558,33 +605,38 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* ── Mobile: floating pill bottom nav (matches the crypto wallet photo) ── */}
+      {/* ── Mobile: floating pill bottom nav ── */}
       <nav
-        className="md:hidden fixed bottom-3 left-3 right-3 z-50 flex items-center justify-around px-1 rounded-2xl"
+        className="md:hidden fixed bottom-3 left-3 right-3 z-50 flex items-center justify-around px-2 rounded-full"
         style={{
-          backgroundColor: 'var(--nav-bg)',
-          border: '1px solid var(--border)',
-          height: '62px',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.35)',
+          background: pillBg,
+          border: pillBorder,
+          height: '60px',
+          boxShadow: pillShadow,
         }}
       >
         {navLinks.map(({ href, label, icon: Icon }) => {
           const active = pathname.startsWith(href);
+          const activeIconColor = isDark ? '#FFFFFF' : '#FFFFFF';
+          const inactiveIconColor = isDark ? 'rgba(255,255,255,0.50)' : 'var(--text-muted)';
           return (
             <Link
               key={href}
               href={href}
-              className="flex flex-col items-center gap-0.5 flex-1 py-2"
+              className="flex flex-col items-center gap-0.5 flex-1 py-1.5"
             >
               <div
-                className="flex items-center justify-center w-8 h-7 rounded-lg mb-0.5"
-                style={{ backgroundColor: active ? 'var(--primary-50)' : 'transparent' }}
+                className="flex items-center justify-center w-8 h-7 rounded-xl mb-0.5"
+                style={{ backgroundColor: active ? (isDark ? 'rgba(255,255,255,0.14)' : 'var(--primary)') : 'transparent' }}
               >
-                <Icon className="w-[18px] h-[18px]" style={{ color: active ? 'var(--primary)' : 'var(--text-muted)' }} />
+                <Icon style={{ width: 17, height: 17, color: active ? activeIconColor : inactiveIconColor }} />
               </div>
               <span
-                className="text-[9px] font-semibold"
-                style={{ color: active ? 'var(--primary)' : 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}
+                className="text-[9px] font-bold uppercase tracking-wide"
+                style={{
+                  color: active ? (isDark ? '#FFFFFF' : 'var(--primary)') : inactiveIconColor,
+                  fontFamily: "'DM Sans', sans-serif",
+                }}
               >
                 {label}
               </span>
@@ -597,24 +649,17 @@ export default function Navbar() {
           {showMoreMenu && (
             <div
               className="absolute bottom-full right-0 mb-2 rounded-2xl overflow-hidden"
-              style={{ backgroundColor: 'var(--nav-bg)', border: '1px solid var(--border)', minWidth: '168px', boxShadow: '0 8px 32px rgba(0,0,0,0.4)' }}
+              style={{ background: dropBg, border: dropBorder, minWidth: '168px', boxShadow: dropShadow }}
             >
-              <button onClick={() => { toggle(); setShowMoreMenu(false); }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-sm"
-                style={{ color: 'var(--text-primary)', fontFamily: "'DM Sans', sans-serif" }}
-              >
-                {theme === 'dark' ? <Sun className="w-4 h-4 flex-shrink-0" /> : <Moon className="w-4 h-4 flex-shrink-0" />}
-                {theme === 'dark' ? 'Light mode' : 'Dark mode'}
-              </button>
               <button onClick={() => { setShowContact(true); setShowMoreMenu(false); }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-sm border-t"
-                style={{ color: 'var(--text-primary)', fontFamily: "'DM Sans', sans-serif", borderColor: 'var(--border)' }}
+                className="w-full flex items-center gap-3 px-4 py-3 text-sm"
+                style={{ color: dropText, fontFamily: "'DM Sans', sans-serif", background: 'none', border: 'none', cursor: 'pointer' }}
               >
                 <Mail className="w-4 h-4 flex-shrink-0" /> Contact Us
               </button>
               <button onClick={handleLogout}
-                className="w-full flex items-center gap-3 px-4 py-3 text-sm border-t"
-                style={{ color: '#ef4444', fontFamily: "'DM Sans', sans-serif", borderColor: 'var(--border)' }}
+                className="w-full flex items-center gap-3 px-4 py-3 text-sm"
+                style={{ color: '#ef4444', fontFamily: "'DM Sans', sans-serif", borderTop: `1px solid ${dropDivider}`, background: 'none', border: 'none', borderTopWidth: '1px', borderTopStyle: 'solid', borderTopColor: dropDivider, cursor: 'pointer' }}
               >
                 <LogOut className="w-4 h-4 flex-shrink-0" /> Log out
               </button>
@@ -622,15 +667,18 @@ export default function Navbar() {
           )}
           <button
             onClick={() => setShowMoreMenu((v) => !v)}
-            className="flex flex-col items-center gap-0.5 w-full py-2"
+            className="flex flex-col items-center gap-0.5 w-full py-1.5"
           >
             <div
-              className="flex items-center justify-center w-8 h-7 rounded-lg mb-0.5"
-              style={{ backgroundColor: showMoreMenu ? 'var(--primary-50)' : 'transparent' }}
+              className="flex items-center justify-center w-8 h-7 rounded-xl mb-0.5"
+              style={{ backgroundColor: showMoreMenu ? (isDark ? 'rgba(255,255,255,0.14)' : 'var(--primary)') : 'transparent' }}
             >
-              <MoreHorizontal className="w-[18px] h-[18px]" style={{ color: showMoreMenu ? 'var(--primary)' : 'var(--text-muted)' }} />
+              <MoreHorizontal style={{ width: 17, height: 17, color: showMoreMenu ? '#FFFFFF' : (isDark ? 'rgba(255,255,255,0.50)' : 'var(--text-muted)') }} />
             </div>
-            <span className="text-[9px] font-semibold" style={{ color: showMoreMenu ? 'var(--primary)' : 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>More</span>
+            <span className="text-[9px] font-bold uppercase tracking-wide"
+              style={{ color: showMoreMenu ? (isDark ? '#FFFFFF' : 'var(--primary)') : (isDark ? 'rgba(255,255,255,0.50)' : 'var(--text-muted)'), fontFamily: "'DM Sans', sans-serif" }}>
+              MORE
+            </span>
           </button>
         </div>
       </nav>
