@@ -952,7 +952,7 @@ function MeetInvestorSection() {
                       }}
                       onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 6px 20px rgba(59,130,246,0.5)'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
                       onMouseLeave={e => { e.currentTarget.style.boxShadow = '0 4px 14px rgba(59,130,246,0.35)'; e.currentTarget.style.transform = 'translateY(0)'; }}>
-                      SEND MESSAGE <Send className="w-3.5 h-3.5" />
+                      SEND REQUEST <Send className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
