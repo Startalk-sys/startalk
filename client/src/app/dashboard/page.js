@@ -936,9 +936,23 @@ function MeetInvestorSection() {
                   {st ? (
                     <div className="w-full py-2 text-center text-xs font-semibold rounded-xl" style={{ backgroundColor: 'var(--surface)', color: st.color }}>{st.label}</div>
                   ) : (
-                    <button onClick={() => setTarget(inv)} className="w-full py-2 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 transition-all"
-                      style={{ background: 'linear-gradient(135deg,#1e3a8a,#1d3272)', color: '#fff' }}>
-                      <Send className="w-3 h-3" /> Send Request
+                    <button onClick={() => setTarget(inv)}
+                      className="w-full flex items-center justify-center gap-2 transition-all"
+                      style={{
+                        background: 'linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)',
+                        color: '#fff',
+                        borderRadius: '999px',
+                        padding: '9px 18px',
+                        fontFamily: "'Space Grotesk', sans-serif",
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        letterSpacing: '0.08em',
+                        textTransform: 'uppercase',
+                        boxShadow: '0 4px 14px rgba(59,130,246,0.35)',
+                      }}
+                      onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 6px 20px rgba(59,130,246,0.5)'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
+                      onMouseLeave={e => { e.currentTarget.style.boxShadow = '0 4px 14px rgba(59,130,246,0.35)'; e.currentTarget.style.transform = 'translateY(0)'; }}>
+                      SEND MESSAGE <Send className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
