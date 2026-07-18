@@ -479,25 +479,6 @@ export default function Navbar() {
           );
         })}
 
-        {/* Mobile bell */}
-        <Link href="/notifications" className="flex flex-col items-center gap-0.5 flex-1 py-2">
-          <div
-            className="flex items-center justify-center w-8 h-7 rounded-lg mb-0.5 relative"
-            style={{ backgroundColor: pathname.startsWith('/notifications') ? 'var(--primary-50)' : 'transparent' }}
-          >
-            <Bell className="w-[18px] h-[18px]" style={{ color: pathname.startsWith('/notifications') || unreadCount > 0 ? 'var(--primary)' : 'var(--text-muted)' }} />
-            {unreadCount > 0 && (
-              <span
-                className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full text-white text-[8px] font-bold flex items-center justify-center"
-                style={{ backgroundColor: 'var(--primary)' }}
-              >
-                {unreadCount > 9 ? '9+' : unreadCount}
-              </span>
-            )}
-          </div>
-          <span className="text-[9px] font-semibold" style={{ color: pathname.startsWith('/notifications') ? 'var(--primary)' : 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>Alerts</span>
-        </Link>
-
         {/* More menu */}
         <div className="relative flex-1 flex flex-col items-center">
           {showMoreMenu && (
