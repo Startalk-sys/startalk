@@ -47,6 +47,7 @@ const STYLES = `
 @keyframes liveBlip { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.85)} }
 @keyframes videoRing { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.18);opacity:0.7} }
 @keyframes scanGlass { 0%{transform:translateX(0) rotate(0deg)} 30%{transform:translateX(3px) rotate(8deg)} 60%{transform:translateX(-2px) rotate(-5deg)} 100%{transform:translateX(0) rotate(0deg)} }
+@keyframes communityPulse { 0%,100%{transform:scale(1)} 30%{transform:scale(1.18)} 60%{transform:scale(0.92)} }
 @keyframes cardFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-3px)} }
 @keyframes fadeSlideUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
 @keyframes shimmer { 0%{background-position:-400px 0} 100%{background-position:400px 0} }
@@ -245,7 +246,7 @@ function QuickActions({ onStartSession, onCommunity, showSession }) {
         {/* Mobile layout: icon centered, text below */}
         <span className="flex sm:hidden flex-col items-center gap-2">
           <span className="w-8 h-8 rounded-xl flex items-center justify-center"
-            style={{ backgroundColor: 'rgba(34,197,94,0.15)' }}>
+            style={{ backgroundColor: 'rgba(34,197,94,0.15)', animation: 'communityPulse 2.2s ease-in-out infinite' }}>
             <Users className="w-4 h-4" style={{ color: '#16A34A' }} />
           </span>
           <span className="flex flex-col items-center gap-0.5">
@@ -263,7 +264,7 @@ function QuickActions({ onStartSession, onCommunity, showSession }) {
         {/* Desktop layout: horizontal pill */}
         <span className="hidden sm:flex items-center gap-3">
           <span className="w-7 h-7 rounded-xl flex items-center justify-center flex-shrink-0"
-            style={{ backgroundColor: 'rgba(34,197,94,0.15)' }}>
+            style={{ backgroundColor: 'rgba(34,197,94,0.15)', animation: 'communityPulse 2.2s ease-in-out infinite' }}>
             <Users className="w-3.5 h-3.5" style={{ color: '#16A34A' }} />
           </span>
           <span className="flex flex-col items-start">
