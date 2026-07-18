@@ -11,7 +11,7 @@ import {
   ShieldCheck, Clock, Edit2, CheckCircle,
   User, ShieldX, Bell, Star, MessageSquare, Users,
   Send, TrendingUp, Lightbulb, PhoneCall, Handshake,
-  CheckCircle2, XCircle, Rocket, MapPin, Globe, ArrowRight,
+  CheckCircle2, XCircle, Rocket, MapPin, Globe, ArrowRight, MessageCircle,
 } from 'lucide-react';
 import { useNotifications } from '@/context/NotificationsContext';
 
@@ -376,7 +376,22 @@ function FounderModal({ founder, onClose, onInterest, alreadyInterested }) {
 function DiscoverFounders({ items, fetching, interested, onInterest }) {
   const [search, setSearch] = useState('');
   const [scanning, setScanning] = useState(false);
+  const [chattingId, setChattingId] = useState(null);
   const scanTimeout = useRef(null);
+  const router = useRouter();
+
+  const handleChat = async (founder) => {
+    if (!founder.user_id) return toast.error('Cannot start chat');
+    setChattingId(founder.id);
+    try {
+      const { data } = await api.post('/direct/start', { user_id: founder.user_id });
+      router.push(`/messages/direct/${data.conversation_id}`);
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to open chat');
+    } finally {
+      setChattingId(null);
+    }
+  };
 
   const handleSearchChange = (e) => {
     setSearch(e.target.value);
@@ -544,6 +559,33 @@ function DiscoverFounders({ items, fetching, interested, onInterest }) {
                     <CheckCircle2 className="w-3.5 h-3.5" /> Interest sent
                   </div>
                 )}
+
+                {/* Chat button */}
+                <button
+                  onClick={(e) => { e.stopPropagation(); handleChat(founder); }}
+                  disabled={chattingId === founder.id}
+                  className="w-full flex items-center justify-center gap-2 mt-1 transition-all"
+                  style={{
+                    background: 'linear-gradient(135deg, #6366F1 0%, #4f46e5 100%)',
+                    color: '#fff',
+                    borderRadius: '999px',
+                    padding: '8px 16px',
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    letterSpacing: '0.07em',
+                    textTransform: 'uppercase',
+                    boxShadow: '0 4px 14px rgba(99,102,241,0.3)',
+                    opacity: chattingId === founder.id ? 0.7 : 1,
+                  }}
+                  onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 6px 20px rgba(99,102,241,0.5)'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
+                  onMouseLeave={e => { e.currentTarget.style.boxShadow = '0 4px 14px rgba(99,102,241,0.3)'; e.currentTarget.style.transform = 'translateY(0)'; }}
+                >
+                  {chattingId === founder.id
+                    ? <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    : <MessageCircle className="w-3.5 h-3.5" />}
+                  CHAT
+                </button>
               </button>
             );
           })}

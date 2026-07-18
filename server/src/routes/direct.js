@@ -4,6 +4,33 @@ const db       = require('../db');
 const { getIO } = require('../socket');
 const { encrypt, decrypt } = require('../lib/crypto');
 
+// POST /api/direct/start — get-or-create a direct conversation with another user
+router.post('/start', auth, async (req, res) => {
+  const { user_id } = req.body;
+  if (!user_id) return res.status(400).json({ error: 'user_id required' });
+  if (user_id === req.user.id) return res.status(400).json({ error: 'Cannot chat with yourself' });
+
+  try {
+    // Check if conversation already exists
+    const { rows: [existing] } = await db.query(
+      `SELECT id FROM direct_conversations
+       WHERE (user_a_id=$1 AND user_b_id=$2) OR (user_a_id=$2 AND user_b_id=$1)`,
+      [req.user.id, user_id]
+    );
+    if (existing) return res.json({ conversation_id: existing.id });
+
+    // Create new conversation
+    const { rows: [created] } = await db.query(
+      `INSERT INTO direct_conversations (user_a_id, user_b_id) VALUES ($1,$2) RETURNING id`,
+      [req.user.id, user_id]
+    );
+    res.status(201).json({ conversation_id: created.id });
+  } catch (err) {
+    console.error('[DIRECT START ERROR]', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // GET /api/direct — list my direct conversations with partner info
 router.get('/', auth, async (req, res) => {
   try {
