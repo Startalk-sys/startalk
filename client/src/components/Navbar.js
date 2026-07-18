@@ -416,6 +416,35 @@ export default function Navbar() {
         </div>
       </nav>
 
+      {/* ── Mobile: slim top branding bar ── */}
+      <div
+        className="md:hidden fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 border-b"
+        style={{
+          height: '48px',
+          backgroundColor: 'var(--card)',
+          borderColor: 'var(--border)',
+        }}
+      >
+        <Link href="/dashboard">
+          <StarTalkLogo size="sm" />
+        </Link>
+        <Link
+          href="/notifications"
+          className="relative p-2 rounded-full"
+          style={{ color: 'var(--text-secondary)' }}
+        >
+          <Bell className="w-5 h-5" />
+          {unreadCount > 0 && (
+            <span
+              className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full text-white text-[8px] font-bold flex items-center justify-center"
+              style={{ backgroundColor: 'var(--primary)' }}
+            >
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </span>
+          )}
+        </Link>
+      </div>
+
       {/* ── Mobile: floating pill bottom nav (matches the crypto wallet photo) ── */}
       <nav
         className="md:hidden fixed bottom-3 left-3 right-3 z-50 flex items-center justify-around px-1 rounded-2xl"

@@ -288,7 +288,7 @@
     background-color: transparent;
     padding-left: 0;
     padding-bottom: 82px;
-    padding-top: 0;
+    padding-top: 48px;
   }
   @media (min-width: 768px) {
     .page-shell {
