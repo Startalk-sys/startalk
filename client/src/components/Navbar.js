@@ -36,13 +36,12 @@ const newbieNavLinks = [
 
 /* ── StarTalk logo ───────────────────────────────────────────────── */
 function StarTalkLogo({ size = 'md' }) {
-  const height = size === 'sm' ? 22 : 30;
+  const h = size === 'sm' ? 22 : 30;
   return (
     <img
       src="/logo.svg"
       alt="StarTalk"
-      height={height}
-      style={{ display: 'block', filter: 'var(--logo-filter)' }}
+      style={{ display: 'block', height: `${h}px`, width: 'auto', filter: 'var(--logo-filter)' }}
     />
   );
 }

@@ -6,7 +6,7 @@ import { Video, Users, Star, Sun, Moon, ArrowRight, Zap, Shield, CheckCircle } f
 function StarTalkLogo({ size = 'md' }) {
   const height = size === 'sm' ? 22 : 30;
   return (
-    <img src="/logo.svg" alt="StarTalk" height={height} style={{ display: 'block', filter: 'var(--logo-filter)' }} />
+    <img src="/logo.svg" alt="StarTalk" style={{ display: 'block', height: `${height}px`, width: 'auto', filter: 'var(--logo-filter)' }} />
   );
 }
 

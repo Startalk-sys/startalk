@@ -9,7 +9,7 @@ import { useAuth } from '@/context/AuthContext';
 
 function StarTalkLogo() {
   return (
-    <img src="/logo.svg" alt="StarTalk" height={28} style={{ display: 'block', filter: 'var(--logo-filter)' }} />
+    <img src="/logo.svg" alt="StarTalk" style={{ display: 'block', height: '28px', width: 'auto', filter: 'var(--logo-filter)' }} />
   );
 }
 
