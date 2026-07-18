@@ -354,10 +354,7 @@ export default function HomePage() {
         style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}
       >
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'var(--primary)' }}>
-            <Rocket className="w-3 h-3 text-white" />
-          </div>
-          <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, color: 'var(--text-primary)' }}>StarTalk</span>
+          <StarTalkLogo size="sm" />
         </div>
         <span>© {new Date().getFullYear()} StarTalk. All rights reserved.</span>
         <div className="flex items-center gap-6">
