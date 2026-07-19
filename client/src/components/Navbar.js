@@ -357,7 +357,6 @@ export default function Navbar() {
           height: '64px',
           backgroundColor: 'var(--card)',
           borderColor: 'var(--border)',
-          backdropFilter: 'blur(12px)',
         }}
       >
         {/* Logo */}
@@ -419,7 +418,10 @@ export default function Navbar() {
               className="flex items-center gap-1.5 text-sm font-medium transition-opacity hover:opacity-70"
               style={{ color: 'var(--text-secondary)', fontFamily: "'DM Sans', sans-serif", background: 'none', border: 'none', cursor: 'pointer' }}
             >
-              <span style={{ color: 'var(--text-muted)', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              <span style={{
+                fontSize: '12px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em',
+                color: user?.role === 'investor' ? 'var(--gold)' : user?.role === 'startup' ? '#1E90FF' : '#22C55E',
+              }}>
                 {roleLabel[user?.role]}
               </span>
               <span style={{ color: 'var(--divider)' }}>·</span>
@@ -431,14 +433,14 @@ export default function Navbar() {
             {showUserMenu && (
               <div
                 className="absolute right-0 mt-2 rounded-2xl overflow-hidden"
-                style={{ background: dropBg, border: dropBorder, boxShadow: dropShadow, minWidth: '185px', zIndex: 100 }}
+                style={{ background: dropBg, border: dropBorder, boxShadow: dropShadow, minWidth: '185px', zIndex: 9999 }}
               >
                 <button
                   onClick={() => { setShowContact(true); setShowUserMenu(false); }}
                   className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:opacity-80 transition-opacity"
                   style={{ color: dropText, fontFamily: "'DM Sans', sans-serif", border: 'none', cursor: 'pointer', background: 'none' }}
                 >
-                  <Mail style={{ width: 14, height: 14, flexShrink: 0 }} /> Contact Us
+                  <Mail style={{ width: 14, height: 14, flexShrink: 0 }} /> Contact
                 </button>
                 <button
                   onClick={() => { handleLogout(); setShowUserMenu(false); }}
@@ -460,7 +462,6 @@ export default function Navbar() {
           height: '56px',
           backgroundColor: 'var(--card)',
           borderColor: 'var(--border)',
-          backdropFilter: 'blur(12px)',
         }}
       >
         <Link href="/dashboard" className="flex items-center">
