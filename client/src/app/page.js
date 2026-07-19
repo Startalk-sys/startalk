@@ -18,7 +18,7 @@ function Reveal({ children, delay = 0, direction = 'up', className = '', style =
     const el = ref.current;
     if (!el) return;
     const obs = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting) { setVisible(true); obs.disconnect(); } },
+      ([entry]) => { setVisible(entry.isIntersecting); },
       { threshold: 0.12 }
     );
     obs.observe(el);
