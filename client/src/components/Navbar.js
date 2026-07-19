@@ -411,57 +411,40 @@ export default function Navbar() {
             {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
 
-          {/* User dropdown */}
-          <div ref={userMenuRef} className="relative">
-            <button
-              onClick={() => setShowUserMenu(v => !v)}
-              className="flex items-center gap-1.5 text-sm font-medium transition-opacity hover:opacity-70"
-              style={{ color: 'var(--text-secondary)', fontFamily: "'DM Sans', sans-serif", background: 'none', border: 'none', cursor: 'pointer' }}
-            >
-              <span style={{
-                fontSize: '12px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em',
-                color: user?.role === 'investor' ? 'var(--gold)' : user?.role === 'startup' ? '#1E90FF' : '#22C55E',
-              }}>
-                {roleLabel[user?.role]}
-              </span>
-              <span style={{ color: 'var(--divider)' }}>·</span>
-              <span style={{ color: 'var(--text-primary)', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {user?.email}
-              </span>
-            </button>
-
-            {showUserMenu && (
-              <div
-                style={{
-                  position: 'fixed',
-                  top: '68px',
-                  right: '24px',
-                  background: dropBg,
-                  border: dropBorder,
-                  boxShadow: dropShadow,
-                  minWidth: '185px',
-                  zIndex: 9999,
-                  borderRadius: '16px',
-                  overflow: 'hidden',
-                }}
-              >
-                <button
-                  onClick={() => { setShowContact(true); setShowUserMenu(false); }}
-                  className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:opacity-80 transition-opacity"
-                  style={{ color: dropText, fontFamily: "'DM Sans', sans-serif", border: 'none', cursor: 'pointer', background: 'none' }}
-                >
-                  <Mail style={{ width: 14, height: 14, flexShrink: 0 }} /> Contact
-                </button>
-                <button
-                  onClick={() => { handleLogout(); setShowUserMenu(false); }}
-                  className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:opacity-80 transition-opacity"
-                  style={{ color: '#ef4444', fontFamily: "'DM Sans', sans-serif", cursor: 'pointer', background: 'none', border: 'none', borderTopWidth: '1px', borderTopStyle: 'solid', borderTopColor: dropDivider }}
-                >
-                  <LogOut style={{ width: 14, height: 14, flexShrink: 0 }} /> Log out
-                </button>
-              </div>
-            )}
+          {/* Role · Email */}
+          <div className="flex items-center gap-1.5 text-sm" style={{ fontFamily: "'DM Sans', sans-serif" }}>
+            <span style={{
+              fontSize: '12px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em',
+              color: user?.role === 'investor' ? 'var(--gold)' : user?.role === 'startup' ? '#1E90FF' : '#22C55E',
+            }}>
+              {roleLabel[user?.role]}
+            </span>
+            <span style={{ color: 'var(--divider)' }}>·</span>
+            <span style={{ color: 'var(--text-primary)', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {user?.email}
+            </span>
           </div>
+
+          {/* Divider */}
+          <div style={{ width: '1px', height: '18px', backgroundColor: 'var(--border)', flexShrink: 0 }} />
+
+          {/* Contact */}
+          <button
+            onClick={() => setShowContact(true)}
+            className="btn-ghost text-sm px-3 py-1.5"
+            style={{ fontFamily: "'DM Sans', sans-serif" }}
+          >
+            Contact
+          </button>
+
+          {/* Log out */}
+          <button
+            onClick={handleLogout}
+            className="btn-ghost text-sm px-3 py-1.5"
+            style={{ color: '#ef4444', fontFamily: "'DM Sans', sans-serif" }}
+          >
+            Log out
+          </button>
         </div>
       </nav>
 
