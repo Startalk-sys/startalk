@@ -1,4 +1,5 @@
 'use client';
+import { useRef, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTheme } from '@/context/ThemeContext';
 import { Video, Users, Star, Sun, Moon, ArrowRight, Zap, Shield, CheckCircle } from 'lucide-react';
@@ -7,6 +8,36 @@ function StarTalkLogo({ size = 'md' }) {
   const height = size === 'sm' ? 22 : 30;
   return (
     <img src="/logo.svg" alt="StarTalk" style={{ display: 'block', height: `${height}px`, width: 'auto', filter: 'var(--logo-filter)' }} />
+  );
+}
+
+function Reveal({ children, delay = 0, direction = 'up', className = '', style = {} }) {
+  const ref = useRef(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(
+      ([entry]) => { if (entry.isIntersecting) { setVisible(true); obs.disconnect(); } },
+      { threshold: 0.12 }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+  const initial = { up: 'translateY(36px)', left: 'translateX(-36px)', right: 'translateX(36px)' };
+  return (
+    <div
+      ref={ref}
+      className={className}
+      style={{
+        ...style,
+        opacity: visible ? 1 : 0,
+        transform: visible ? 'none' : initial[direction],
+        transition: `opacity 0.65s cubic-bezier(0.22,1,0.36,1) ${delay}ms, transform 0.65s cubic-bezier(0.22,1,0.36,1) ${delay}ms`,
+      }}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -164,7 +195,7 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-center gap-16 lg:gap-20">
 
           {/* Left — text */}
-          <div className="flex-1 lg:max-w-xl">
+          <Reveal direction="up" delay={0} className="flex-1 lg:max-w-xl">
             {/* Eyebrow */}
             <div
               className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold mb-6"
@@ -237,12 +268,12 @@ export default function HomePage() {
                 </span>
               ))}
             </div>
-          </div>
+          </Reveal>
 
           {/* Right — mock UI */}
-          <div className="flex-1 w-full lg:max-w-lg pb-6 pr-6">
+          <Reveal direction="right" delay={150} className="flex-1 w-full lg:max-w-lg pb-6 pr-6">
             <MockSessionCard />
-          </div>
+          </Reveal>
         </div>
       </section>
 
@@ -252,45 +283,46 @@ export default function HomePage() {
         style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
       >
         <div className="max-w-7xl mx-auto">
-          <p
-            className="text-xs font-semibold uppercase tracking-widest mb-3"
-            style={{ color: 'var(--primary)', fontFamily: "'DM Sans', sans-serif" }}
-          >
-            Why StarTalk
-          </p>
-          <h2
-            className="text-3xl font-bold mb-12"
-            style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}
-          >
-            Built different, on purpose
-          </h2>
+          <Reveal direction="up" delay={0}>
+            <p
+              className="text-xs font-semibold uppercase tracking-widest mb-3"
+              style={{ color: 'var(--primary)', fontFamily: "'DM Sans', sans-serif" }}
+            >
+              Why StarTalk
+            </p>
+            <h2
+              className="text-3xl font-bold mb-12"
+              style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}
+            >
+              Built different, on purpose
+            </h2>
+          </Reveal>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-            {features.map(({ icon: Icon, title, desc }) => (
-              <div
-                key={title}
-                className="card card-hover p-6 flex flex-col gap-4"
-              >
-                <div
-                  className="w-11 h-11 rounded-xl flex items-center justify-center"
-                  style={{ backgroundColor: 'var(--primary-100)' }}
-                >
-                  <Icon className="w-5 h-5" style={{ color: 'var(--primary)' }} />
-                </div>
-                <div>
-                  <h3
-                    className="font-bold text-base mb-1.5"
-                    style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}
+            {features.map(({ icon: Icon, title, desc }, i) => (
+              <Reveal key={title} direction="up" delay={i * 100}>
+                <div className="card card-hover p-6 flex flex-col gap-4 h-full">
+                  <div
+                    className="w-11 h-11 rounded-xl flex items-center justify-center"
+                    style={{ backgroundColor: 'var(--primary-100)' }}
                   >
-                    {title}
-                  </h3>
-                  <p
-                    className="text-sm leading-relaxed"
-                    style={{ color: 'var(--text-secondary)' }}
-                  >
-                    {desc}
-                  </p>
+                    <Icon className="w-5 h-5" style={{ color: 'var(--primary)' }} />
+                  </div>
+                  <div>
+                    <h3
+                      className="font-bold text-base mb-1.5"
+                      style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}
+                    >
+                      {title}
+                    </h3>
+                    <p
+                      className="text-sm leading-relaxed"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      {desc}
+                    </p>
+                  </div>
                 </div>
-              </div>
+              </Reveal>
             ))}
           </div>
         </div>
@@ -298,6 +330,7 @@ export default function HomePage() {
 
       {/* ── CTA ── */}
       <section className="py-24 px-8 md:px-16 lg:px-24">
+        <Reveal direction="up" delay={0}>
         <div
           className="max-w-7xl mx-auto rounded-3xl px-10 py-16 flex flex-col md:flex-row items-center justify-between gap-8"
           style={{
@@ -323,6 +356,7 @@ export default function HomePage() {
             Create your account <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
+        </Reveal>
       </section>
 
       {/* ── Footer ── */}
