@@ -190,7 +190,7 @@ export default function Navbar() {
 
   const navLinks = user?.role === 'newbie' ? newbieNavLinks : baseNavLinks;
 
-  const roleLabel = { investor: 'Investor', startup: 'Founder', newbie: 'Newbie' };
+  const roleLabel = { investor: 'Investor', startup: 'Startup', newbie: 'Newbie' };
 
   /* ── Theme-aware pill tokens ── */
   const isDark = theme === 'dark';
@@ -411,40 +411,66 @@ export default function Navbar() {
             {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
 
-          {/* Role · Email */}
-          <div className="flex items-center gap-1.5 text-sm" style={{ fontFamily: "'DM Sans', sans-serif" }}>
-            <span style={{
-              fontSize: '12px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em',
-              color: user?.role === 'investor' ? 'var(--gold)' : user?.role === 'startup' ? '#1E90FF' : '#22C55E',
-            }}>
-              {roleLabel[user?.role]}
-            </span>
-            <span style={{ color: 'var(--divider)' }}>·</span>
-            <span style={{ color: 'var(--text-primary)', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {user?.email}
-            </span>
+          {/* Role pill — click to open dropdown */}
+          <div ref={userMenuRef} className="relative">
+            <button
+              onClick={() => setShowUserMenu(v => !v)}
+              className="flex items-center gap-1 transition-opacity hover:opacity-75"
+              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px 8px', borderRadius: '8px' }}
+            >
+              <span style={{
+                fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em',
+                fontFamily: "'DM Sans', sans-serif",
+                color: user?.role === 'investor' ? 'var(--gold)' : user?.role === 'startup' ? '#1E90FF' : '#22C55E',
+              }}>
+                {roleLabel[user?.role]}
+              </span>
+              <svg width="10" height="10" viewBox="0 0 10 10" style={{ color: 'var(--text-muted)', marginTop: '1px' }}>
+                <path d="M2 3.5L5 6.5L8 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+              </svg>
+            </button>
+
+            {showUserMenu && (
+              <div
+                style={{
+                  position: 'fixed',
+                  top: '68px',
+                  right: '24px',
+                  background: dropBg,
+                  border: dropBorder,
+                  boxShadow: dropShadow,
+                  minWidth: '210px',
+                  zIndex: 9999,
+                  borderRadius: '16px',
+                  overflow: 'hidden',
+                }}
+              >
+                {/* Email header */}
+                <div className="px-4 py-3" style={{ borderBottom: `1px solid ${dropDivider}` }}>
+                  <p style={{ fontSize: '11px', color: dropText, opacity: 0.5, fontFamily: "'DM Sans', sans-serif", marginBottom: '2px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    Signed in as
+                  </p>
+                  <p style={{ fontSize: '13px', fontWeight: 600, color: dropText, fontFamily: "'DM Sans', sans-serif", wordBreak: 'break-all' }}>
+                    {user?.email}
+                  </p>
+                </div>
+                <button
+                  onClick={() => { setShowContact(true); setShowUserMenu(false); }}
+                  className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:opacity-80 transition-opacity"
+                  style={{ color: dropText, fontFamily: "'DM Sans', sans-serif", border: 'none', cursor: 'pointer', background: 'none' }}
+                >
+                  <Mail style={{ width: 14, height: 14, flexShrink: 0 }} /> Contact
+                </button>
+                <button
+                  onClick={() => { handleLogout(); setShowUserMenu(false); }}
+                  className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:opacity-80 transition-opacity"
+                  style={{ color: '#ef4444', fontFamily: "'DM Sans', sans-serif", cursor: 'pointer', background: 'none', border: 'none', borderTopWidth: '1px', borderTopStyle: 'solid', borderTopColor: dropDivider }}
+                >
+                  <LogOut style={{ width: 14, height: 14, flexShrink: 0 }} /> Log out
+                </button>
+              </div>
+            )}
           </div>
-
-          {/* Divider */}
-          <div style={{ width: '1px', height: '18px', backgroundColor: 'var(--border)', flexShrink: 0 }} />
-
-          {/* Contact */}
-          <button
-            onClick={() => setShowContact(true)}
-            className="btn-ghost text-sm px-3 py-1.5"
-            style={{ fontFamily: "'DM Sans', sans-serif" }}
-          >
-            Contact
-          </button>
-
-          {/* Log out */}
-          <button
-            onClick={handleLogout}
-            className="btn-ghost text-sm px-3 py-1.5"
-            style={{ color: '#ef4444', fontFamily: "'DM Sans', sans-serif" }}
-          >
-            Log out
-          </button>
         </div>
       </nav>
 
