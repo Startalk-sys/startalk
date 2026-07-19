@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "app.vercel.client_nu_pearl.twa",
+    "sha256_cert_fingerprints": ["F6:93:74:6D:69:D4:78:F9:A4:A5:E3:EF:3D:91:23:A5:05:E5:BE:5C:2D:A8:40:6D:05:D9:D8:D0:50:E2:84:35"]
+  }
+}]
