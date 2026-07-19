@@ -432,8 +432,18 @@ export default function Navbar() {
 
             {showUserMenu && (
               <div
-                className="absolute right-0 mt-2 rounded-2xl overflow-hidden"
-                style={{ background: dropBg, border: dropBorder, boxShadow: dropShadow, minWidth: '185px', zIndex: 9999 }}
+                style={{
+                  position: 'fixed',
+                  top: '68px',
+                  right: '24px',
+                  background: dropBg,
+                  border: dropBorder,
+                  boxShadow: dropShadow,
+                  minWidth: '185px',
+                  zIndex: 9999,
+                  borderRadius: '16px',
+                  overflow: 'hidden',
+                }}
               >
                 <button
                   onClick={() => { setShowContact(true); setShowUserMenu(false); }}
