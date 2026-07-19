@@ -12,6 +12,7 @@ import {
   Star, Video, GitMerge, Globe, Linkedin,
   TrendingUp, Lightbulb, Camera,
 } from 'lucide-react';
+import Reveal from '@/components/Reveal';
 
 const PHASES = ['Idea', 'Building', 'Ready to Launch', 'Scaling'];
 
@@ -243,11 +244,14 @@ function StartupView({ profile, stats, reviews }) {
   return (
     <div className="space-y-6">
       <CompletenessBar score={profile.completeness_score || 0} />
+      <Reveal direction="up" delay={0}>
       <div className="grid grid-cols-3 gap-3">
         <StatTile icon={Video}    label="Pitch Sessions" value={stats?.sessions?.total || 0} />
         <StatTile icon={GitMerge} label="Matches"        value={stats?.matches?.total || 0}  color="#8B5CF6" />
         <StatTile icon={Star}     label="Reviews"        value={stats?.reviews?.total || 0}   color="#F59E0B" />
       </div>
+      </Reveal>
+      <Reveal direction="up" delay={80}>
       <div className="card space-y-3">
         {profile.one_line_description && <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>{profile.one_line_description}</p>}
         <div className="flex flex-wrap gap-2">
@@ -267,7 +271,9 @@ function StartupView({ profile, stats, reviews }) {
           </a>
         )}
       </div>
+      </Reveal>
       {stats?.reviews?.total > 0 && (
+        <Reveal direction="up" delay={0}>
         <div className="card space-y-2">
           <p className="text-sm font-bold mb-3" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>Investor Ratings</p>
           {[
@@ -282,12 +288,15 @@ function StartupView({ profile, stats, reviews }) {
             </div>
           ))}
         </div>
+        </Reveal>
       )}
       {reviews.length > 0 && (
+        <Reveal direction="up" delay={0}>
         <div className="space-y-3">
           <p className="text-sm font-bold" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>Reviews ({reviews.length})</p>
           {reviews.map((r) => <ReviewCard key={r.id} review={r} role="startup" />)}
         </div>
+        </Reveal>
       )}
     </div>
   );
@@ -300,11 +309,14 @@ function InvestorView({ profile, stats, reviews }) {
     : (profile.focus_industries || '').split(',').map((s) => s.trim()).filter(Boolean);
   return (
     <div className="space-y-6">
+      <Reveal direction="up" delay={0}>
       <div className="grid grid-cols-3 gap-3">
         <StatTile icon={Video}    label="Startups Pitched" value={stats?.sessions?.total || 0} />
         <StatTile icon={GitMerge} label="Matches"          value={stats?.matches?.total || 0}  color="#8B5CF6" />
         <StatTile icon={Star}     label="Reviews"          value={stats?.reviews?.total || 0}   color="#F59E0B" />
       </div>
+      </Reveal>
+      <Reveal direction="up" delay={80}>
       <div className="card space-y-3">
         {profile.bio && <p className="text-sm" style={{ color: 'var(--text-secondary)', lineHeight: 1.6 }}>{profile.bio}</p>}
         {industries.length > 0 && <div className="flex flex-wrap gap-2">{industries.map((ind) => <span key={ind} className="badge badge-info">{ind}</span>)}</div>}
@@ -328,7 +340,9 @@ function InvestorView({ profile, stats, reviews }) {
           </a>
         )}
       </div>
+      </Reveal>
       {stats?.reviews?.total > 0 && (
+        <Reveal direction="up" delay={0}>
         <div className="card space-y-2">
           <p className="text-sm font-bold mb-3" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>Founder Ratings</p>
           {[
@@ -343,12 +357,15 @@ function InvestorView({ profile, stats, reviews }) {
             </div>
           ))}
         </div>
+        </Reveal>
       )}
       {reviews.length > 0 && (
+        <Reveal direction="up" delay={0}>
         <div className="space-y-3">
           <p className="text-sm font-bold" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>Reviews ({reviews.length})</p>
           {reviews.map((r) => <ReviewCard key={r.id} review={r} role="investor" />)}
         </div>
+        </Reveal>
       )}
     </div>
   );

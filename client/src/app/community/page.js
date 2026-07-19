@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { Users, MessageCircle, TrendingUp, Sparkles, Rocket, ArrowRight, Check, Plus, X } from 'lucide-react';
+import Reveal from '@/components/Reveal';
 
 const COMMUNITIES = [
   {
@@ -153,14 +154,15 @@ export default function CommunityLandingPage() {
         </div>
 
         <div className="space-y-4">
-          {COMMUNITIES.map(({ slug, label, icon: Icon, color, bg, description, homeRole }) => {
+          {COMMUNITIES.map(({ slug, label, icon: Icon, color, bg, description, homeRole }, i) => {
             const member  = isMember(slug);
             const home    = isHome(slug);
             const locked  = homeRole !== user.role && !member;
             // investors/founders/newbies can join any community
 
             return (
-              <div key={slug} className="card p-5">
+              <Reveal key={slug} direction="up" delay={i * 80}>
+              <div className="card p-5">
                 <div className="flex items-start gap-4">
                   <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
                     style={{ backgroundColor: bg }}>
@@ -211,6 +213,7 @@ export default function CommunityLandingPage() {
                   </div>
                 </div>
               </div>
+              </Reveal>
             );
           })}
         </div>

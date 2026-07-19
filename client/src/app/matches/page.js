@@ -7,6 +7,7 @@ import MatchCard from '@/components/MatchCard';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/lib/api';
 import { GitMerge } from 'lucide-react';
+import Reveal from '@/components/Reveal';
 
 const tabs = ['all', 'pending', 'accepted', 'rejected'];
 
@@ -94,15 +95,16 @@ export default function MatchesPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {filtered.map((m) => (
-              <MatchCard
-                key={m.id}
-                match={m}
-                role={user.role}
-                onAccept={(id) => updateStatus(id, 'accepted')}
-                onReject={(id) => updateStatus(id, 'rejected')}
-                onMessage={(id) => router.push(`/messages/${id}`)}
-              />
+            {filtered.map((m, i) => (
+              <Reveal key={m.id} direction="up" delay={i * 60}>
+                <MatchCard
+                  match={m}
+                  role={user.role}
+                  onAccept={(id) => updateStatus(id, 'accepted')}
+                  onReject={(id) => updateStatus(id, 'rejected')}
+                  onMessage={(id) => router.push(`/messages/${id}`)}
+                />
+              </Reveal>
             ))}
           </div>
         )}

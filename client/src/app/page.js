@@ -1,8 +1,8 @@
 'use client';
-import { useRef, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTheme } from '@/context/ThemeContext';
 import { Video, Users, Star, Sun, Moon, ArrowRight, Zap, Shield, CheckCircle } from 'lucide-react';
+import Reveal from '@/components/Reveal';
 
 function StarTalkLogo({ size = 'md' }) {
   const height = size === 'sm' ? 22 : 30;
@@ -11,35 +11,6 @@ function StarTalkLogo({ size = 'md' }) {
   );
 }
 
-function Reveal({ children, delay = 0, direction = 'up', className = '', style = {} }) {
-  const ref = useRef(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      ([entry]) => { setVisible(entry.isIntersecting); },
-      { threshold: 0.12 }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-  const initial = { up: 'translateY(36px)', left: 'translateX(-36px)', right: 'translateX(36px)' };
-  return (
-    <div
-      ref={ref}
-      className={className}
-      style={{
-        ...style,
-        opacity: visible ? 1 : 0,
-        transform: visible ? 'none' : initial[direction],
-        transition: `opacity 0.65s cubic-bezier(0.22,1,0.36,1) ${delay}ms, transform 0.65s cubic-bezier(0.22,1,0.36,1) ${delay}ms`,
-      }}
-    >
-      {children}
-    </div>
-  );
-}
 
 const features = [
   { icon: Video,  title: '120-Second Pitches', desc: 'No decks. No cold emails. Just a live face-to-face pitch that gets to the point.' },

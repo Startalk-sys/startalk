@@ -8,6 +8,7 @@ import {
   Bell, Heart, MessageCircle, Video, UserCheck, Users,
   CheckCheck, CheckCircle, ArrowLeft, Sparkles,
 } from 'lucide-react';
+import Reveal from '@/components/Reveal';
 
 function timeAgo(d) {
   const s = (Date.now() - new Date(d)) / 1000;
@@ -98,9 +99,10 @@ export default function NotificationsPage() {
           </div>
         ) : (
           <div className="space-y-2">
-            {notifications.map((n) => {
+            {notifications.map((n, i) => {
               const { Icon, bg, color } = notifIcon(n.type);
               return (
+                <Reveal key={n.id} direction="up" delay={i * 40}>
                 <button
                   key={n.id}
                   onClick={() => handleClick(n)}
@@ -134,6 +136,7 @@ export default function NotificationsPage() {
                       style={{ backgroundColor: 'var(--primary)' }} />
                   )}
                 </button>
+                </Reveal>
               );
             })}
           </div>
