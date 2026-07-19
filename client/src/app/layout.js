@@ -10,9 +10,14 @@ export const metadata = {
   title: 'StarTalk — Live Pitch. Real Connections.',
   description: 'Connect with investors through 120-second live video pitches.',
   manifest: '/manifest.json',
-  themeColor: '#3B6FF5',
   appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'StarTalk' },
-  viewport: { width: 'device-width', initialScale: 1, maximumScale: 1 },
+};
+
+export const viewport = {
+  themeColor: '#3B6FF5',
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
 };
 
 export default function RootLayout({ children }) {
