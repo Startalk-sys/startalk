@@ -12,7 +12,7 @@ import {
   LayoutDashboard, GitMerge, MessageCircle, User,
   LogOut, Sun, Moon, Bell, X, Video, Users,
   TrendingUp, Lightbulb, UserCheck, UserX, Mail, Send, MoreHorizontal,
-  MessageSquare,
+  MessageSquare, Search,
 } from 'lucide-react';
 
 const baseNavLinks = [
@@ -466,9 +466,16 @@ export default function Navbar() {
                   </p>
                 </div>
                 <button
-                  onClick={() => { setShowContact(true); setShowUserMenu(false); }}
+                  onClick={() => { router.push('/dashboard'); setShowUserMenu(false); }}
                   className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:opacity-80 transition-opacity"
                   style={{ color: dropText, fontFamily: "'DM Sans', sans-serif", border: 'none', cursor: 'pointer', background: 'none' }}
+                >
+                  <Search style={{ width: 14, height: 14, flexShrink: 0 }} /> Explore Startups
+                </button>
+                <button
+                  onClick={() => { setShowContact(true); setShowUserMenu(false); }}
+                  className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:opacity-80 transition-opacity"
+                  style={{ color: dropText, fontFamily: "'DM Sans', sans-serif", border: 'none', cursor: 'pointer', background: 'none', borderTopWidth: '1px', borderTopStyle: 'solid', borderTopColor: dropDivider }}
                 >
                   <Mail style={{ width: 14, height: 14, flexShrink: 0 }} /> Contact
                 </button>
@@ -561,9 +568,15 @@ export default function Navbar() {
               className="absolute bottom-full right-0 mb-2 rounded-2xl overflow-hidden"
               style={{ background: dropBg, border: dropBorder, minWidth: '168px', boxShadow: dropShadow }}
             >
-              <button onClick={() => { setShowContact(true); setShowMoreMenu(false); }}
+              <button onClick={() => { router.push('/dashboard'); setShowMoreMenu(false); }}
                 className="w-full flex items-center gap-3 px-4 py-3 text-sm"
                 style={{ color: dropText, fontFamily: "'DM Sans', sans-serif", background: 'none', border: 'none', cursor: 'pointer' }}
+              >
+                <Search className="w-4 h-4 flex-shrink-0" /> Explore Startups
+              </button>
+              <button onClick={() => { setShowContact(true); setShowMoreMenu(false); }}
+                className="w-full flex items-center gap-3 px-4 py-3 text-sm"
+                style={{ color: dropText, fontFamily: "'DM Sans', sans-serif", background: 'none', border: 'none', borderTopWidth: '1px', borderTopStyle: 'solid', borderTopColor: dropDivider, cursor: 'pointer' }}
               >
                 <Mail className="w-4 h-4 flex-shrink-0" /> Contact Us
               </button>
