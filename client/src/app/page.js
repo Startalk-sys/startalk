@@ -150,6 +150,40 @@ function MockReviewCard() {
   );
 }
 
+/* ── Smart match mockup ── */
+function MockSmartMatchMini() {
+  const candidates = [
+    { initials: 'PK', color: '#7C3AED', name: 'Priya K.', niche: 'EdTech · Seed', score: 97 },
+    { initials: 'MS', color: '#D4A830', name: 'Mohit S.', niche: 'HealthTech · Pre-A', score: 91 },
+    { initials: 'RJ', color: '#059669', name: 'Riya J.', niche: 'SaaS · Series A', score: 85 },
+  ];
+  return (
+    <div className="rounded-2xl p-4 shadow-lg w-full" style={{ backgroundColor: 'var(--card)', border: '1px solid var(--border)', fontFamily: "'DM Sans', sans-serif" }}>
+      <div className="flex items-center justify-between mb-3">
+        <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--primary)' }}>Top Matches</span>
+        <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>AI ranked</span>
+      </div>
+      <div className="flex flex-col gap-2">
+        {candidates.map(({ initials, color, name, niche, score }, i) => (
+          <div key={name} className="flex items-center gap-2.5 px-3 py-2 rounded-xl" style={{ backgroundColor: i === 0 ? 'rgba(59,111,245,0.07)' : 'var(--surface)', border: i === 0 ? '1px solid rgba(59,111,245,0.2)' : '1px solid transparent' }}>
+            <div className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0" style={{ backgroundColor: color }}>{initials}</div>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-bold truncate" style={{ color: 'var(--text-primary)' }}>{name}</p>
+              <p className="text-[9px] truncate" style={{ color: 'var(--text-muted)' }}>{niche}</p>
+            </div>
+            <div className="flex items-center gap-1 flex-shrink-0">
+              <div className="w-8 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--border)' }}>
+                <div className="h-full rounded-full" style={{ width: `${score}%`, backgroundColor: i === 0 ? 'var(--primary)' : '#94a3b8' }} />
+              </div>
+              <span className="text-[9px] font-bold" style={{ color: i === 0 ? 'var(--primary)' : 'var(--text-muted)' }}>{score}%</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /* ── Community feed mockup ── */
 function MockCommunityCard() {
   return (
@@ -238,7 +272,7 @@ const features = [
     icon: Zap,
     title: 'Smart Matching',
     desc: 'Algorithm ranks founders by niche alignment, stage fit, and profile quality.',
-    mockup: null,
+    mockup: <MockSmartMatchMini />,
   },
   {
     icon: Shield,
