@@ -32,6 +32,19 @@ const newbieNavLinks = [
   { href: '/profile',            label: 'Profile',          icon: User },
 ];
 
+// Mobile bottom nav for newbies — "Become" links move to More menu
+const newbieMobileNavLinks = [
+  { href: '/dashboard',  label: 'Discover',  icon: LayoutDashboard },
+  { href: '/messages',   label: 'Messages',  icon: MessageCircle },
+  { href: '/community',  label: 'Community', icon: Users },
+  { href: '/profile',    label: 'Profile',   icon: User },
+];
+
+const newbieMoreLinks = [
+  { href: '/become-investor', label: 'Become Investor', icon: TrendingUp },
+  { href: '/become-founder',  label: 'Become Founder',  icon: Lightbulb },
+];
+
 // (NotificationPanel removed — notifications now live at /notifications)
 
 /* ── StarTalk logo ───────────────────────────────────────────────── */
@@ -189,6 +202,7 @@ export default function Navbar() {
   }, []);
 
   const navLinks = user?.role === 'newbie' ? newbieNavLinks : baseNavLinks;
+  const mobileNavLinks = user?.role === 'newbie' ? newbieMobileNavLinks : baseNavLinks;
 
   const roleLabel = { investor: 'Investor', startup: 'Startup', newbie: 'Newbie' };
 
@@ -514,7 +528,7 @@ export default function Navbar() {
           boxShadow: pillShadow,
         }}
       >
-        {navLinks.map(({ href, label, icon: Icon }) => {
+        {mobileNavLinks.map(({ href, label, icon: Icon }) => {
           const active = pathname.startsWith(href);
           const activeIconColor = isDark ? '#FFFFFF' : '#FFFFFF';
           const inactiveIconColor = isDark ? 'rgba(255,255,255,0.50)' : 'var(--text-muted)';
@@ -550,6 +564,17 @@ export default function Navbar() {
               className="absolute bottom-full right-0 mb-2 rounded-2xl overflow-hidden"
               style={{ background: dropBg, border: dropBorder, minWidth: '168px', boxShadow: dropShadow }}
             >
+              {user?.role === 'newbie' && newbieMoreLinks.map(({ href, label, icon: Icon }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={() => setShowMoreMenu(false)}
+                  className="w-full flex items-center gap-3 px-4 py-3 text-sm"
+                  style={{ color: dropText, fontFamily: "'DM Sans', sans-serif", display: 'flex', borderBottom: `1px solid ${dropDivider}` }}
+                >
+                  <Icon className="w-4 h-4 flex-shrink-0" /> {label}
+                </Link>
+              ))}
               <button onClick={() => { setShowContact(true); setShowMoreMenu(false); }}
                 className="w-full flex items-center gap-3 px-4 py-3 text-sm"
                 style={{ color: dropText, fontFamily: "'DM Sans', sans-serif", background: 'none', border: 'none', cursor: 'pointer' }}
