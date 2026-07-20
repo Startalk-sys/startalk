@@ -554,45 +554,43 @@ export default function Navbar() {
           );
         })}
 
-        {/* More menu — hidden for newbies (all 6 links fit directly in the pill) */}
-        {user?.role !== 'newbie' && (
-          <div className="relative flex-1 flex flex-col items-center">
-            {showMoreMenu && (
-              <div
-                className="absolute bottom-full right-0 mb-2 rounded-2xl overflow-hidden"
-                style={{ background: dropBg, border: dropBorder, minWidth: '168px', boxShadow: dropShadow }}
-              >
-                <button onClick={() => { setShowContact(true); setShowMoreMenu(false); }}
-                  className="w-full flex items-center gap-3 px-4 py-3 text-sm"
-                  style={{ color: dropText, fontFamily: "'DM Sans', sans-serif", background: 'none', border: 'none', cursor: 'pointer' }}
-                >
-                  <Mail className="w-4 h-4 flex-shrink-0" /> Contact Us
-                </button>
-                <button onClick={handleLogout}
-                  className="w-full flex items-center gap-3 px-4 py-3 text-sm"
-                  style={{ color: '#ef4444', fontFamily: "'DM Sans', sans-serif", borderTop: `1px solid ${dropDivider}`, background: 'none', border: 'none', borderTopWidth: '1px', borderTopStyle: 'solid', borderTopColor: dropDivider, cursor: 'pointer' }}
-                >
-                  <LogOut className="w-4 h-4 flex-shrink-0" /> Log out
-                </button>
-              </div>
-            )}
-            <button
-              onClick={() => setShowMoreMenu((v) => !v)}
-              className="flex flex-col items-center gap-0.5 w-full py-1.5"
+        {/* More menu */}
+        <div className="relative flex-1 flex flex-col items-center">
+          {showMoreMenu && (
+            <div
+              className="absolute bottom-full right-0 mb-2 rounded-2xl overflow-hidden"
+              style={{ background: dropBg, border: dropBorder, minWidth: '168px', boxShadow: dropShadow }}
             >
-              <div
-                className="flex items-center justify-center w-8 h-7 rounded-xl mb-0.5"
-                style={{ backgroundColor: showMoreMenu ? (isDark ? 'rgba(255,255,255,0.14)' : 'var(--primary)') : 'transparent' }}
+              <button onClick={() => { setShowContact(true); setShowMoreMenu(false); }}
+                className="w-full flex items-center gap-3 px-4 py-3 text-sm"
+                style={{ color: dropText, fontFamily: "'DM Sans', sans-serif", background: 'none', border: 'none', cursor: 'pointer' }}
               >
-                <MoreHorizontal style={{ width: 17, height: 17, color: showMoreMenu ? '#FFFFFF' : (isDark ? 'rgba(255,255,255,0.50)' : 'var(--text-muted)') }} />
-              </div>
-              <span className="text-[9px] font-bold uppercase tracking-wide"
-                style={{ color: showMoreMenu ? (isDark ? '#FFFFFF' : 'var(--primary)') : (isDark ? 'rgba(255,255,255,0.50)' : 'var(--text-muted)'), fontFamily: "'DM Sans', sans-serif" }}>
-                MORE
-              </span>
-            </button>
-          </div>
-        )}
+                <Mail className="w-4 h-4 flex-shrink-0" /> Contact Us
+              </button>
+              <button onClick={handleLogout}
+                className="w-full flex items-center gap-3 px-4 py-3 text-sm"
+                style={{ color: '#ef4444', fontFamily: "'DM Sans', sans-serif", borderTop: `1px solid ${dropDivider}`, background: 'none', border: 'none', borderTopWidth: '1px', borderTopStyle: 'solid', borderTopColor: dropDivider, cursor: 'pointer' }}
+              >
+                <LogOut className="w-4 h-4 flex-shrink-0" /> Log out
+              </button>
+            </div>
+          )}
+          <button
+            onClick={() => setShowMoreMenu((v) => !v)}
+            className="flex flex-col items-center gap-0.5 w-full py-1.5"
+          >
+            <div
+              className="flex items-center justify-center w-8 h-7 rounded-xl mb-0.5"
+              style={{ backgroundColor: showMoreMenu ? (isDark ? 'rgba(255,255,255,0.14)' : 'var(--primary)') : 'transparent' }}
+            >
+              <MoreHorizontal style={{ width: 17, height: 17, color: showMoreMenu ? '#FFFFFF' : (isDark ? 'rgba(255,255,255,0.50)' : 'var(--text-muted)') }} />
+            </div>
+            <span className="text-[9px] font-bold uppercase tracking-wide"
+              style={{ color: showMoreMenu ? (isDark ? '#FFFFFF' : 'var(--primary)') : (isDark ? 'rgba(255,255,255,0.50)' : 'var(--text-muted)'), fontFamily: "'DM Sans', sans-serif" }}>
+              MORE
+            </span>
+          </button>
+        </div>
       </nav>
     </>
   );
