@@ -5,7 +5,7 @@ import Navbar from '@/components/Navbar';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
-import { Users, MessageCircle, TrendingUp, Sparkles, Rocket, ArrowRight, Check, Plus, X } from 'lucide-react';
+import { Users, MessageCircle, TrendingUp, Sparkles, Rocket, ArrowRight, Check, Plus, X, Heart } from 'lucide-react';
 import Reveal from '@/components/Reveal';
 
 const COMMUNITIES = [
@@ -37,6 +37,49 @@ const COMMUNITIES = [
     homeRole: 'newbie',
   },
 ];
+
+// ── Per-community preview data ────────────────────────────────────
+const COMMUNITY_PREVIEWS = {
+  investor: {
+    post: 'Just closed my 3rd deal this month 🎉 Happy to share what I look for in a pitch.',
+    author: 'Vikram K.',
+    initials: 'VK',
+    avatarColor: '#D4A830',
+    likes: 18,
+    avatars: [
+      { initials: 'VK', color: '#D4A830' },
+      { initials: 'PR', color: '#6366F1' },
+      { initials: 'SN', color: '#1D4ED8' },
+      { initials: 'AT', color: '#7C3AED' },
+    ],
+  },
+  startup: {
+    post: 'Hit 500 users on our beta! 🚀 No paid ads — purely community-driven growth.',
+    author: 'Aryan R.',
+    initials: 'AR',
+    avatarColor: '#1D4ED8',
+    likes: 31,
+    avatars: [
+      { initials: 'AR', color: '#1D4ED8' },
+      { initials: 'PM', color: '#059669' },
+      { initials: 'DT', color: '#B45309' },
+      { initials: 'KS', color: '#6366F1' },
+    ],
+  },
+  newbie: {
+    post: 'New here! Aspiring founder in EdTech — would love feedback from anyone who\'s been through it.',
+    author: 'Sara M.',
+    initials: 'SM',
+    avatarColor: '#059669',
+    likes: 9,
+    avatars: [
+      { initials: 'SM', color: '#059669' },
+      { initials: 'RJ', color: '#D4A830' },
+      { initials: 'NK', color: '#1D4ED8' },
+      { initials: 'PL', color: '#7C3AED' },
+    ],
+  },
+};
 
 // ── Create Group Modal ────────────────────────────────────────────
 function CreateGroupModal({ onClose, onCreated }) {
@@ -157,8 +200,7 @@ export default function CommunityLandingPage() {
           {COMMUNITIES.map(({ slug, label, icon: Icon, color, bg, description, homeRole }, i) => {
             const member  = isMember(slug);
             const home    = isHome(slug);
-            const locked  = homeRole !== user.role && !member;
-            // investors/founders/newbies can join any community
+            const preview = COMMUNITY_PREVIEWS[slug];
 
             return (
               <Reveal key={slug} direction="up" delay={i * 80}>
@@ -188,10 +230,44 @@ export default function CommunityLandingPage() {
                       )}
                     </div>
                     <p className="text-xs mb-3" style={{ color: 'var(--text-secondary)' }}>{description}</p>
-                    <p className="text-xs mb-3" style={{ color: 'var(--text-muted)' }}>
-                      <Users className="w-3 h-3 inline mr-1" />
-                      {counts[slug] ?? '—'} members
-                    </p>
+
+                    {/* Member avatars + count */}
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="flex -space-x-2">
+                        {preview.avatars.map((a, j) => (
+                          <div key={j}
+                            className="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[8px] font-bold text-white flex-shrink-0"
+                            style={{ backgroundColor: a.color, borderColor: 'var(--card)', fontFamily: "'Space Grotesk',sans-serif" }}>
+                            {a.initials}
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                        {counts[slug] ?? '—'} members
+                      </p>
+                    </div>
+
+                    {/* Recent post preview */}
+                    <div className="mb-3 px-3 py-2.5 rounded-xl"
+                      style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}>
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <div className="w-4 h-4 rounded-full flex items-center justify-center text-[7px] font-bold text-white flex-shrink-0"
+                          style={{ backgroundColor: preview.avatarColor }}>
+                          {preview.initials}
+                        </div>
+                        <span className="text-[10px] font-semibold" style={{ color: 'var(--text-secondary)', fontFamily: "'Space Grotesk',sans-serif" }}>
+                          {preview.author}
+                        </span>
+                      </div>
+                      <p className="text-[11px] leading-snug line-clamp-2" style={{ color: 'var(--text-secondary)' }}>
+                        {preview.post}
+                      </p>
+                      <div className="flex items-center gap-1 mt-1.5">
+                        <Heart className="w-2.5 h-2.5" style={{ color: 'var(--text-muted)' }} />
+                        <span className="text-[9px]" style={{ color: 'var(--text-muted)' }}>{preview.likes}</span>
+                      </div>
+                    </div>
+
                     <div className="flex gap-2">
                       {member ? (
                         <button onClick={() => router.push(`/community/${slug}`)}
