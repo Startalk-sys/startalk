@@ -466,7 +466,7 @@ export default function Navbar() {
                   </p>
                 </div>
                 <button
-                  onClick={() => { router.push('/dashboard'); setShowUserMenu(false); }}
+                  onClick={() => { router.push('/explore-startups'); setShowUserMenu(false); }}
                   className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:opacity-80 transition-opacity"
                   style={{ color: dropText, fontFamily: "'DM Sans', sans-serif", border: 'none', cursor: 'pointer', background: 'none' }}
                 >
@@ -568,7 +568,7 @@ export default function Navbar() {
               className="absolute bottom-full right-0 mb-2 rounded-2xl overflow-hidden"
               style={{ background: dropBg, border: dropBorder, minWidth: '168px', boxShadow: dropShadow }}
             >
-              <button onClick={() => { router.push('/dashboard'); setShowMoreMenu(false); }}
+              <button onClick={() => { router.push('/explore-startups'); setShowMoreMenu(false); }}
                 className="w-full flex items-center gap-3 px-4 py-3 text-sm"
                 style={{ color: dropText, fontFamily: "'DM Sans', sans-serif", background: 'none', border: 'none', cursor: 'pointer' }}
               >
