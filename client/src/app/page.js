@@ -281,11 +281,17 @@ export default function HomePage() {
           <StarTalkLogo />
         </Link>
         <div className="hidden md:flex items-center gap-8">
-          {['Features', 'How it works', 'Community', 'For Investors'].map((l) => (
-            <span key={l} className="text-sm font-medium cursor-pointer transition-colors" style={{ color: 'var(--text-secondary)' }}
+          {[
+            { label: 'Features',     id: 'features' },
+            { label: 'How it works', id: 'how-it-works' },
+            { label: 'Community',    id: 'community' },
+            { label: 'For Investors',id: 'features' },
+          ].map(({ label, id }) => (
+            <span key={label} className="text-sm font-medium cursor-pointer transition-colors" style={{ color: 'var(--text-secondary)' }}
               onMouseEnter={e => e.target.style.color = 'var(--text-primary)'}
               onMouseLeave={e => e.target.style.color = 'var(--text-secondary)'}
-            >{l}</span>
+              onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })}
+            >{label}</span>
           ))}
         </div>
         <div className="flex items-center gap-3">
@@ -345,7 +351,7 @@ export default function HomePage() {
       </section>
 
       {/* ── Features ── */}
-      <section className="border-t py-20 px-8 md:px-16 lg:px-24" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}>
+      <section id="features" className="border-t py-20 px-8 md:px-16 lg:px-24" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}>
         <div className="max-w-7xl mx-auto">
           <Reveal direction="up" delay={0}>
             <p className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: 'var(--primary)', fontFamily: "'DM Sans', sans-serif" }}>Why StarTalk</p>
@@ -373,7 +379,7 @@ export default function HomePage() {
       </section>
 
       {/* ── How it works ── */}
-      <section className="border-t py-20 px-8 md:px-16 lg:px-24" style={{ borderColor: 'var(--border)' }}>
+      <section id="how-it-works" className="border-t py-20 px-8 md:px-16 lg:px-24" style={{ borderColor: 'var(--border)' }}>
         <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-center gap-16">
 
           {/* Left — steps */}
@@ -429,7 +435,7 @@ export default function HomePage() {
       </section>
 
       {/* ── Community ── */}
-      <section className="border-t py-20 px-8 md:px-16 lg:px-24" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}>
+      <section id="community" className="border-t py-20 px-8 md:px-16 lg:px-24" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}>
         <div className="max-w-7xl mx-auto flex flex-col lg:flex-row-reverse items-center gap-16">
 
           {/* Right — text */}
