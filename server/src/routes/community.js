@@ -28,24 +28,41 @@ async function createNotification(userId, type, title, body, data = {}) {
 
 function homeCommunity(role) { return HOME[role] || null; }
 
-// Resolve a post ID to the canonical (original) post ID so cross-posted
-// copies always share the same comment thread.
+// Find all post IDs that are versions of the same content (original + copies).
+// Uses source_community + author_id + body matching — no new column needed.
+async function findAllVersionIds(postId) {
+  const { rows: [p] } = await db.query(
+    `SELECT id, author_id, body, community, source_community
+     FROM community_posts WHERE id=$1`,
+    [postId]
+  );
+  if (!p) return [postId];
+  // The source community is the community of the original post
+  const srcComm = (p.source_community && p.source_community !== p.community)
+    ? p.source_community   // this is a copy
+    : p.community;         // this is the original
+  const { rows } = await db.query(
+    `SELECT id FROM community_posts
+     WHERE author_id=$1 AND body=$2 AND source_community=$3`,
+    [p.author_id, p.body, srcComm]
+  );
+  const ids = rows.map(r => r.id);
+  return ids.length > 0 ? ids : [postId];
+}
+
+// Resolve to the original post ID for storing new comments.
 async function resolveCanonicalId(postId) {
   const { rows: [p] } = await db.query(
-    `SELECT id, author_id, body, community, source_community, canonical_post_id
+    `SELECT id, author_id, body, community, source_community
      FROM community_posts WHERE id=$1`,
     [postId]
   );
   if (!p) return postId;
-  // Already has explicit canonical pointer
-  if (p.canonical_post_id) return p.canonical_post_id;
-  // It's the original (source_community equals own community)
   if (!p.source_community || p.source_community === p.community) return p.id;
-  // It's a copy — find the original by matching author + body in the source community
+  // It's a copy — find the original
   const { rows: [orig] } = await db.query(
     `SELECT id FROM community_posts
-     WHERE author_id=$1 AND community=$2 AND body=$3
-       AND (source_community=$2 OR source_community IS NULL)
+     WHERE author_id=$1 AND community=$2 AND source_community=$2 AND body=$3
      ORDER BY created_at ASC LIMIT 1`,
     [p.author_id, p.source_community, p.body]
   );
@@ -467,7 +484,7 @@ router.post('/:slug/posts/:id/like', auth, requireMember, async (req, res) => {
 // GET /api/community/:slug/posts/:id/comments
 router.get('/:slug/posts/:id/comments', auth, requireMember, async (req, res) => {
   try {
-    const effectiveId = await resolveCanonicalId(req.params.id);
+    const allIds = await findAllVersionIds(req.params.id);
 
     const { rows } = await db.query(
       `SELECT cc.id, cc.body, cc.media_url, cc.created_at, cc.reply_to_id,
@@ -491,9 +508,9 @@ router.get('/:slug/posts/:id/comments', auth, requireMember, async (req, res) =>
        LEFT JOIN investor_profiles rip ON rip.user_id = ru.id
        LEFT JOIN startup_profiles  rsp ON rsp.user_id = ru.id
        LEFT JOIN newbie_profiles   rnp ON rnp.user_id = ru.id
-       WHERE cc.post_id=$1 AND cc.flagged=FALSE
+       WHERE cc.post_id = ANY($1) AND cc.flagged=FALSE
        ORDER BY cc.created_at`,
-      [effectiveId, req.user.id]
+      [allIds, req.user.id]
     );
     res.json(rows);
   } catch (err) {
