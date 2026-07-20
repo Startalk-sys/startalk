@@ -4,7 +4,7 @@ let socket = null;
 
 export function getSocket(token) {
   if (!socket) {
-    socket = io(process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:4000', {
+    socket = io(process.env.NEXT_PUBLIC_SOCKET_URL || 'https://startalk-ihze.onrender.com', {
       auth: { token },
       autoConnect: false,
     });
