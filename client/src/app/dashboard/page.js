@@ -51,7 +51,7 @@ const STYLES = `
 @keyframes cardFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-3px)} }
 @keyframes fadeSlideUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
 @keyframes shimmer { 0%{background-position:-400px 0} 100%{background-position:400px 0} }
-@keyframes ticker { 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
+
 .skeleton-anim { background:linear-gradient(90deg,var(--surface) 25%,var(--border) 50%,var(--surface) 75%); background-size:400px 100%; animation:shimmer 1.4s infinite; }
 .founder-card { transition:transform 0.22s cubic-bezier(.34,1.56,.64,1), box-shadow 0.22s ease; }
 .founder-card:hover { transform:translateY(-5px) scale(1.015); }
@@ -59,36 +59,70 @@ const STYLES = `
 .modal-enter { animation:fadeSlideUp 0.25s ease; }
 `;
 
-/* ── Platform Pulse ticker ───────────────────────────────────────── */
-const TICKER_ITEMS = [
-  '🟢 3 pitch sessions live',
-  '🚀 14 founders in queue',
-  '🤝 8 investor matches today',
-  '⭐ 4.8 avg platform rating',
-  '💰 $2.4M raised this week',
-  '👥 240 active members',
-];
+/* ── Contextual next-step hint ───────────────────────────────────── */
+function NextStepHint({ user, myProfile, profileLoading }) {
+  if (profileLoading) return null;
 
-function PlatformPulse() {
+  let icon = null;
+  let text = '';
+  let accent = 'var(--primary)';
+  let accentBg = 'var(--primary-50)';
+
+  if (user.role === 'investor') {
+    const status = myProfile?.verification_status;
+    if (!myProfile) {
+      icon = <Edit2 className="w-3.5 h-3.5 flex-shrink-0" />;
+      text = 'Complete your investor profile to apply for verification and start pitch sessions.';
+    } else if (status === 'pending_verification') {
+      icon = <Clock className="w-3.5 h-3.5 flex-shrink-0" />;
+      text = 'Your verification is under review — our team will get back to you within 24 hours.';
+      accent = '#D97706'; accentBg = 'rgba(245,158,11,0.08)';
+    } else if (status === 'verified') {
+      icon = <Video className="w-3.5 h-3.5 flex-shrink-0" />;
+      text = 'Start a pitch session to review founders and mark the ones you\'re interested in.';
+      accent = '#16A34A'; accentBg = 'rgba(34,197,94,0.08)';
+    } else if (status === 'rejected') {
+      icon = <Edit2 className="w-3.5 h-3.5 flex-shrink-0" />;
+      text = 'Your verification was rejected. Update your profile and resubmit.';
+      accent = '#DC2626'; accentBg = 'rgba(239,68,68,0.08)';
+    }
+  } else if (user.role === 'startup') {
+    const score = myProfile?.completeness_score || 0;
+    if (!myProfile || score < 50) {
+      icon = <Edit2 className="w-3.5 h-3.5 flex-shrink-0" />;
+      text = 'Add a pitch summary and funding goal to your profile to get matched with investors.';
+    } else if (score < 80) {
+      icon = <TrendingUp className="w-3.5 h-3.5 flex-shrink-0" />;
+      text = `Your profile is ${score}% complete — add a pitch video to reach investors faster.`;
+      accent = '#D97706'; accentBg = 'rgba(245,158,11,0.08)';
+    } else {
+      icon = <Video className="w-3.5 h-3.5 flex-shrink-0" />;
+      text = 'Your profile looks great! Investors can now find and pitch you in 120-second sessions.';
+      accent = '#16A34A'; accentBg = 'rgba(34,197,94,0.08)';
+    }
+  } else if (user.role === 'newbie') {
+    const aspiration = myProfile?.aspiration;
+    if (aspiration === 'investor') {
+      icon = <TrendingUp className="w-3.5 h-3.5 flex-shrink-0" />;
+      text = 'You\'re on your way to becoming an investor. Explore the Investor Community to get started.';
+    } else if (aspiration === 'startup') {
+      icon = <Lightbulb className="w-3.5 h-3.5 flex-shrink-0" />;
+      text = 'You\'re building toward a startup. Join the Startup Community to connect with active founders.';
+    } else {
+      icon = <Users className="w-3.5 h-3.5 flex-shrink-0" />;
+      text = 'Set your goal in your profile — become an investor or build a startup.';
+    }
+  }
+
+  if (!text) return null;
+
   return (
-    <div className="mb-5 rounded-xl overflow-hidden"
-      style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', height: '34px', position: 'relative' }}>
-      {/* Left fade */}
-      <div className="absolute left-0 top-0 bottom-0 w-8 z-10 pointer-events-none"
-        style={{ background: 'linear-gradient(to right, var(--surface), transparent)' }} />
-      {/* Right fade */}
-      <div className="absolute right-0 top-0 bottom-0 w-8 z-10 pointer-events-none"
-        style={{ background: 'linear-gradient(to left, var(--surface), transparent)' }} />
-      <div className="flex items-center h-full"
-        style={{ animation: 'ticker 28s linear infinite', whiteSpace: 'nowrap', width: 'max-content' }}>
-        {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, i) => (
-          <span key={i} className="inline-flex items-center"
-            style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)', padding: '0 20px' }}>
-            {item}
-            <span className="ml-4" style={{ color: 'var(--border)' }}>·</span>
-          </span>
-        ))}
-      </div>
+    <div className="mb-5 flex items-center gap-3 px-4 py-2.5 rounded-xl"
+      style={{ backgroundColor: accentBg, border: `1px solid ${accent}25`, color: accent }}>
+      {icon}
+      <p className="text-xs leading-snug" style={{ color: 'var(--text-secondary)', fontFamily: "'DM Sans', sans-serif" }}>
+        {text}
+      </p>
     </div>
   );
 }
@@ -1226,8 +1260,8 @@ export default function DashboardPage() {
         {/* Profile card */}
         {!profileLoading && <ProfileCard user={user} myProfile={myProfile} onEdit={() => router.push('/profile')} />}
 
-        {/* Platform pulse ticker */}
-        <PlatformPulse />
+        {/* Contextual next-step hint */}
+        <NextStepHint user={user} myProfile={myProfile} profileLoading={profileLoading} />
 
         {/* Quick action buttons */}
         <QuickActions
