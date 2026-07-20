@@ -24,7 +24,7 @@ export function SocketProvider({ children }) {
     // Already connected with same token — skip
     if (socketRef.current?.connected) return;
 
-    const socket = io(process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:4000', {
+    const socket = io(process.env.NEXT_PUBLIC_SOCKET_URL || 'https://startalk-ihze.onrender.com', {
       auth: { token },
       transports: ['websocket'],
     });
