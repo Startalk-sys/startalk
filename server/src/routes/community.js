@@ -326,9 +326,9 @@ router.get('/:slug/posts', auth, requireMember, async (req, res) => {
          COALESCE(ip.firm,sp.industry,np.skills) AS author_detail,
          COALESCE(ip.photo_url,sp.photo_url,np.photo_url) AS author_photo,
          hm.community AS author_home_community,
-         (SELECT COUNT(*)::int FROM community_likes cl WHERE cl.post_id=COALESCE(cp.canonical_post_id,cp.id)) AS likes,
-         EXISTS(SELECT 1 FROM community_likes cl WHERE cl.post_id=COALESCE(cp.canonical_post_id,cp.id) AND cl.user_id=$3) AS liked,
-         (SELECT COUNT(*)::int FROM community_comments cc WHERE cc.post_id=COALESCE(cp.canonical_post_id,cp.id) AND cc.flagged=FALSE) AS comment_count,
+         (SELECT COUNT(*)::int FROM community_likes cl WHERE cl.post_id=cp.id) AS likes,
+         EXISTS(SELECT 1 FROM community_likes cl WHERE cl.post_id=cp.id AND cl.user_id=$3) AS liked,
+         (SELECT COUNT(*)::int FROM community_comments cc WHERE cc.post_id=cp.id AND cc.flagged=FALSE) AS comment_count,
          cp.author_id,
          cp.author_id=$3 AS is_mine
        FROM community_posts cp
