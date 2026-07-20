@@ -44,6 +44,7 @@ const corsOptions = {
 
 const io = new Server(httpServer, {
   cors: corsOptions,
+  maxHttpBufferSize: 25 * 1024 * 1024, // 25MB — allows audio/video data URLs
 });
 
 app.use(cors(corsOptions));
