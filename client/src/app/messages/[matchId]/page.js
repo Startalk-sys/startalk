@@ -244,7 +244,7 @@ export default function ChatPage() {
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2" style={{ maxHeight: 'calc(100dvh - 180px)' }}>
+      <div className="flex-1 overflow-y-auto px-4 py-4 pb-40 space-y-2">
         {messages.length === 0 && (
           <p className="text-center text-sm py-8" style={{ color: 'var(--text-muted)' }}>
             No messages yet. Say hello!
@@ -325,7 +325,7 @@ export default function ChatPage() {
       </div>
 
       {/* Input */}
-      <div className="px-4 py-3 border-t flex flex-col gap-2" style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)' }}>
+      <div className="fixed bottom-[82px] md:bottom-0 left-0 right-0 px-4 py-3 border-t flex flex-col gap-2" style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', zIndex: 40 }}>
         {replyTo && (
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl"
             style={{ backgroundColor: 'var(--surface)', borderLeft: '3px solid var(--primary)' }}>

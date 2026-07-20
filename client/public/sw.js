@@ -1,4 +1,4 @@
-const CACHE = 'startalk-v20';
+const CACHE = 'startalk-v21';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
