@@ -87,7 +87,7 @@ function NewPostModal({ slug, memberships, onClose, onCreated }) {
     } finally { setLoading(false); }
   };
 
-  const otherCommunities = ['investor','startup','newbie'].filter(c => c !== slug && memberships.includes(c));
+  const otherCommunities = ['investor','startup','newbie'].filter(c => c !== slug);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
