@@ -285,7 +285,7 @@ export default function HomePage() {
             { label: 'Features',     id: 'features' },
             { label: 'How it works', id: 'how-it-works' },
             { label: 'Community',    id: 'community' },
-            { label: 'For Investors',id: 'features' },
+            { label: 'For Investors',id: 'cta' },
           ].map(({ label, id }) => (
             <span key={label} className="text-sm font-medium cursor-pointer transition-colors" style={{ color: 'var(--text-secondary)' }}
               onMouseEnter={e => e.target.style.color = 'var(--text-primary)'}
@@ -478,7 +478,7 @@ export default function HomePage() {
       </section>
 
       {/* ── CTA ── */}
-      <section className="py-24 px-8 md:px-16 lg:px-24">
+      <section id="cta" className="py-24 px-8 md:px-16 lg:px-24">
         <Reveal direction="up" delay={0}>
           <div className="max-w-7xl mx-auto rounded-3xl px-10 py-16 flex flex-col md:flex-row items-center justify-between gap-8"
             style={{ background: 'linear-gradient(135deg, #0E1E48 0%, #0A1630 50%, #080F22 100%)', border: '1px solid rgba(59,111,245,0.2)' }}>
