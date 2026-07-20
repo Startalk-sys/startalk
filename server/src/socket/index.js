@@ -76,8 +76,8 @@ module.exports = function initSocket(io) {
     });
     socket.on('leave_match', (matchId) => socket.leave(`match:${matchId}`));
 
-    socket.on('send_message', async ({ matchId, content }) => {
-      if (!content?.trim()) return;
+    socket.on('send_message', async ({ matchId, content, media_url }) => {
+      if (!content?.trim() && !media_url) return;
       try {
         const { rows: access } = await db.query(
           `SELECT m.id FROM matches m
@@ -89,8 +89,8 @@ module.exports = function initSocket(io) {
         );
         if (!access.length) return;
         const { rows } = await db.query(
-          'INSERT INTO messages (match_id, sender_id, content) VALUES ($1,$2,$3) RETURNING *',
-          [matchId, socket.user.id, content.trim()]
+          'INSERT INTO messages (match_id, sender_id, content, media_url) VALUES ($1,$2,$3,$4) RETURNING *',
+          [matchId, socket.user.id, content?.trim() || null, media_url || null]
         );
         io.to(`match:${matchId}`).emit('new_message', rows[0]);
       } catch {
