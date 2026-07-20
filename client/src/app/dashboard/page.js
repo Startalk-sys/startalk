@@ -51,12 +51,47 @@ const STYLES = `
 @keyframes cardFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-3px)} }
 @keyframes fadeSlideUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
 @keyframes shimmer { 0%{background-position:-400px 0} 100%{background-position:400px 0} }
+@keyframes ticker { 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
 .skeleton-anim { background:linear-gradient(90deg,var(--surface) 25%,var(--border) 50%,var(--surface) 75%); background-size:400px 100%; animation:shimmer 1.4s infinite; }
 .founder-card { transition:transform 0.22s cubic-bezier(.34,1.56,.64,1), box-shadow 0.22s ease; }
 .founder-card:hover { transform:translateY(-5px) scale(1.015); }
 .scan-icon { animation:scanGlass 0.6s ease-in-out infinite; }
 .modal-enter { animation:fadeSlideUp 0.25s ease; }
 `;
+
+/* ── Platform Pulse ticker ───────────────────────────────────────── */
+const TICKER_ITEMS = [
+  '🟢 3 pitch sessions live',
+  '🚀 14 founders in queue',
+  '🤝 8 investor matches today',
+  '⭐ 4.8 avg platform rating',
+  '💰 $2.4M raised this week',
+  '👥 240 active members',
+];
+
+function PlatformPulse() {
+  return (
+    <div className="mb-5 rounded-xl overflow-hidden"
+      style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', height: '34px', position: 'relative' }}>
+      {/* Left fade */}
+      <div className="absolute left-0 top-0 bottom-0 w-8 z-10 pointer-events-none"
+        style={{ background: 'linear-gradient(to right, var(--surface), transparent)' }} />
+      {/* Right fade */}
+      <div className="absolute right-0 top-0 bottom-0 w-8 z-10 pointer-events-none"
+        style={{ background: 'linear-gradient(to left, var(--surface), transparent)' }} />
+      <div className="flex items-center h-full"
+        style={{ animation: 'ticker 28s linear infinite', whiteSpace: 'nowrap', width: 'max-content' }}>
+        {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, i) => (
+          <span key={i} className="inline-flex items-center"
+            style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)', padding: '0 20px' }}>
+            {item}
+            <span className="ml-4" style={{ color: 'var(--border)' }}>·</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /* ── Profile Card ────────────────────────────────────────────────── */
 function ProfileCard({ user, myProfile, onEdit }) {
@@ -1190,6 +1225,9 @@ export default function DashboardPage() {
 
         {/* Profile card */}
         {!profileLoading && <ProfileCard user={user} myProfile={myProfile} onEdit={() => router.push('/profile')} />}
+
+        {/* Platform pulse ticker */}
+        <PlatformPulse />
 
         {/* Quick action buttons */}
         <QuickActions

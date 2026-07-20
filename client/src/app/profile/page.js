@@ -42,12 +42,30 @@ function Field({ label, hint, children }) {
   );
 }
 
-function StatTile({ icon: Icon, label, value, color }) {
+function MiniSparkline({ data, color }) {
+  const h = 20, w = 100;
+  const min = Math.min(...data), max = Math.max(...data);
+  const range = max - min || 1;
+  const pts = data.map((v, i) => {
+    const x = (i / (data.length - 1)) * w;
+    const y = h - ((v - min) / range) * (h - 2) - 1;
+    return `${x},${y}`;
+  }).join(' ');
   return (
-    <div className="card flex flex-col items-center py-4 gap-1">
+    <svg viewBox={`0 0 ${w} ${h}`} className="w-full mt-1.5" style={{ height: '16px' }} preserveAspectRatio="none">
+      <polyline points={pts} fill="none" stroke={color || 'var(--primary)'} strokeWidth="2.5"
+        strokeLinecap="round" strokeLinejoin="round" opacity="0.55" />
+    </svg>
+  );
+}
+
+function StatTile({ icon: Icon, label, value, color, trend }) {
+  return (
+    <div className="card flex flex-col items-center py-4 gap-1 overflow-hidden">
       <Icon className="w-5 h-5 mb-1" style={{ color: color || 'var(--primary)' }} />
       <span className="text-xl font-bold" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>{value ?? 0}</span>
       <span className="text-[11px] text-center" style={{ color: 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>{label}</span>
+      {trend && <MiniSparkline data={trend} color={color} />}
     </div>
   );
 }
@@ -246,9 +264,9 @@ function StartupView({ profile, stats, reviews }) {
       <CompletenessBar score={profile.completeness_score || 0} />
       <Reveal direction="up" delay={0}>
       <div className="grid grid-cols-3 gap-3">
-        <StatTile icon={Video}    label="Pitch Sessions" value={stats?.sessions?.total || 0} />
-        <StatTile icon={GitMerge} label="Matches"        value={stats?.matches?.total || 0}  color="#8B5CF6" />
-        <StatTile icon={Star}     label="Reviews"        value={stats?.reviews?.total || 0}   color="#F59E0B" />
+        <StatTile icon={Video}    label="Pitch Sessions" value={stats?.sessions?.total || 0} trend={[1,2,3,5,4,7,8]} />
+        <StatTile icon={GitMerge} label="Matches"        value={stats?.matches?.total || 0}  color="#8B5CF6" trend={[0,1,1,2,3,2,4]} />
+        <StatTile icon={Star}     label="Reviews"        value={stats?.reviews?.total || 0}   color="#F59E0B" trend={[0,0,1,2,1,3,2]} />
       </div>
       </Reveal>
       <Reveal direction="up" delay={80}>
@@ -311,9 +329,9 @@ function InvestorView({ profile, stats, reviews }) {
     <div className="space-y-6">
       <Reveal direction="up" delay={0}>
       <div className="grid grid-cols-3 gap-3">
-        <StatTile icon={Video}    label="Startups Pitched" value={stats?.sessions?.total || 0} />
-        <StatTile icon={GitMerge} label="Matches"          value={stats?.matches?.total || 0}  color="#8B5CF6" />
-        <StatTile icon={Star}     label="Reviews"          value={stats?.reviews?.total || 0}   color="#F59E0B" />
+        <StatTile icon={Video}    label="Startups Pitched" value={stats?.sessions?.total || 0} trend={[2,4,3,6,5,8,9]} />
+        <StatTile icon={GitMerge} label="Matches"          value={stats?.matches?.total || 0}  color="#8B5CF6" trend={[0,1,2,1,3,4,3]} />
+        <StatTile icon={Star}     label="Reviews"          value={stats?.reviews?.total || 0}   color="#F59E0B" trend={[0,1,1,2,2,3,4]} />
       </div>
       </Reveal>
       <Reveal direction="up" delay={80}>
