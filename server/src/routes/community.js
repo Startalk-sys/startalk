@@ -27,6 +27,30 @@ async function createNotification(userId, type, title, body, data = {}) {
 }
 
 function homeCommunity(role) { return HOME[role] || null; }
+
+// Resolve a post ID to the canonical (original) post ID so cross-posted
+// copies always share the same comment thread.
+async function resolveCanonicalId(postId) {
+  const { rows: [p] } = await db.query(
+    `SELECT id, author_id, body, community, source_community, canonical_post_id
+     FROM community_posts WHERE id=$1`,
+    [postId]
+  );
+  if (!p) return postId;
+  // Already has explicit canonical pointer
+  if (p.canonical_post_id) return p.canonical_post_id;
+  // It's the original (source_community equals own community)
+  if (!p.source_community || p.source_community === p.community) return p.id;
+  // It's a copy — find the original by matching author + body in the source community
+  const { rows: [orig] } = await db.query(
+    `SELECT id FROM community_posts
+     WHERE author_id=$1 AND community=$2 AND body=$3
+       AND (source_community=$2 OR source_community IS NULL)
+     ORDER BY created_at ASC LIMIT 1`,
+    [p.author_id, p.source_community, p.body]
+  );
+  return orig?.id || p.id;
+}
 function communityLabel(c) {
   return c === 'investor' ? 'Investor Community'
        : c === 'startup'  ? 'Startup Community'
@@ -302,9 +326,9 @@ router.get('/:slug/posts', auth, requireMember, async (req, res) => {
          COALESCE(ip.firm,sp.industry,np.skills) AS author_detail,
          COALESCE(ip.photo_url,sp.photo_url,np.photo_url) AS author_photo,
          hm.community AS author_home_community,
-         (SELECT COUNT(*)::int FROM community_likes cl WHERE cl.post_id=cp.id) AS likes,
-         EXISTS(SELECT 1 FROM community_likes cl WHERE cl.post_id=cp.id AND cl.user_id=$3) AS liked,
-         (SELECT COUNT(*)::int FROM community_comments cc WHERE cc.post_id=cp.id AND cc.flagged=FALSE) AS comment_count,
+         (SELECT COUNT(*)::int FROM community_likes cl WHERE cl.post_id=COALESCE(cp.canonical_post_id,cp.id)) AS likes,
+         EXISTS(SELECT 1 FROM community_likes cl WHERE cl.post_id=COALESCE(cp.canonical_post_id,cp.id) AND cl.user_id=$3) AS liked,
+         (SELECT COUNT(*)::int FROM community_comments cc WHERE cc.post_id=COALESCE(cp.canonical_post_id,cp.id) AND cc.flagged=FALSE) AS comment_count,
          cp.author_id,
          cp.author_id=$3 AS is_mine
        FROM community_posts cp
@@ -348,20 +372,13 @@ router.post('/:slug/posts', auth, requireMember, async (req, res) => {
     // cross-post to other communities
     const extraCommunities = (cross_post_to || []).filter(c => VALID.includes(c) && c !== slug);
     for (const dest of extraCommunities) {
-      // verify user is member of destination
-      const { rows: [mem] } = await db.query(
-        `SELECT 1 FROM community_memberships WHERE user_id=$1 AND community=$2`,
-        [req.user.id, dest]
+      await db.query(
+        `INSERT INTO community_posts
+           (author_id, community, title, body, tag, post_type, source_community, looking_for_role, looking_for_desc, media_url, canonical_post_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        [req.user.id, dest, title?.trim()||null, body?.trim()||'', tag||null,
+         type, slug, looking_for_role||null, looking_for_desc?.trim()||null, media_url||null, post.id]
       );
-      if (mem) {
-        await db.query(
-          `INSERT INTO community_posts
-             (author_id, community, title, body, tag, post_type, source_community, looking_for_role, looking_for_desc, media_url)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-          [req.user.id, dest, title?.trim()||null, body?.trim()||'', tag||null,
-           type, slug, looking_for_role||null, looking_for_desc?.trim()||null, media_url||null]
-        );
-      }
     }
 
     res.status(201).json(post);
@@ -450,6 +467,8 @@ router.post('/:slug/posts/:id/like', auth, requireMember, async (req, res) => {
 // GET /api/community/:slug/posts/:id/comments
 router.get('/:slug/posts/:id/comments', auth, requireMember, async (req, res) => {
   try {
+    const effectiveId = await resolveCanonicalId(req.params.id);
+
     const { rows } = await db.query(
       `SELECT cc.id, cc.body, cc.media_url, cc.created_at, cc.reply_to_id,
          cc.author_id,
@@ -474,7 +493,7 @@ router.get('/:slug/posts/:id/comments', auth, requireMember, async (req, res) =>
        LEFT JOIN newbie_profiles   rnp ON rnp.user_id = ru.id
        WHERE cc.post_id=$1 AND cc.flagged=FALSE
        ORDER BY cc.created_at`,
-      [req.params.id, req.user.id]
+      [effectiveId, req.user.id]
     );
     res.json(rows);
   } catch (err) {
@@ -487,10 +506,12 @@ router.post('/:slug/posts/:id/comments', auth, requireMember, async (req, res) =
   const { body, media_url, reply_to_id } = req.body;
   if (!body?.trim() && !media_url) return res.status(400).json({ error: 'body or media required' });
   try {
+    const effectiveId = await resolveCanonicalId(req.params.id);
+
     const { rows: [c] } = await db.query(
       `INSERT INTO community_comments (post_id, author_id, body, media_url, reply_to_id) VALUES ($1,$2,$3,$4,$5)
        RETURNING id, body, media_url, created_at, reply_to_id`,
-      [req.params.id, req.user.id, body?.trim()||'', media_url||null, reply_to_id||null]
+      [effectiveId, req.user.id, body?.trim()||'', media_url||null, reply_to_id||null]
     );
     const name = await senderName(req.user.id);
     const { rows: [cph] } = await db.query(

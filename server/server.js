@@ -3,6 +3,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const cors = require('cors');
+const db = require('./src/db');
 
 const authRoutes          = require('./src/routes/auth');
 const startupRoutes       = require('./src/routes/startups');
@@ -71,5 +72,28 @@ app.use('/api/connect-requests', connectRequestRoutes);
 
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 
-const PORT = process.env.PORT || 4000;
-httpServer.listen(PORT, () => console.log(`StarTalk server running on port ${PORT}`));
+async function start() {
+  // Idempotent schema patch — runs on every deploy, safe to repeat
+  await db.query(
+    `ALTER TABLE community_posts ADD COLUMN IF NOT EXISTS canonical_post_id BIGINT REFERENCES community_posts(id) ON DELETE CASCADE`
+  ).catch(err => console.error('[SCHEMA PATCH]', err.message));
+
+  // Backfill canonical_post_id for existing cross-posts that predate the column
+  await db.query(`
+    UPDATE community_posts cp
+    SET canonical_post_id = orig.id
+    FROM community_posts orig
+    WHERE cp.canonical_post_id IS NULL
+      AND cp.source_community IS NOT NULL
+      AND cp.community != cp.source_community
+      AND orig.community = cp.source_community
+      AND orig.author_id = cp.author_id
+      AND orig.body = cp.body
+      AND ABS(EXTRACT(EPOCH FROM (orig.created_at - cp.created_at))) < 10
+  `).catch(err => console.error('[BACKFILL canonical_post_id]', err.message));
+
+  const PORT = process.env.PORT || 4000;
+  httpServer.listen(PORT, () => console.log(`StarTalk server running on port ${PORT}`));
+}
+
+start();
