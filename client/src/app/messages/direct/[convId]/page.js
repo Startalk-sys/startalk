@@ -6,10 +6,65 @@ import { useAuth } from '@/context/AuthContext';
 import { useSocket } from '@/context/SocketContext';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
-import { Send, ArrowLeft, Video, X, Image as ImageIcon, Phone, CornerUpLeft } from 'lucide-react';
+import { Send, ArrowLeft, Video, X, Image as ImageIcon, Phone, CornerUpLeft, Mic, Square, Play, Pause } from 'lucide-react';
 import UserProfilePeek from '@/components/UserProfilePeek';
 import MediaLightbox from '@/components/MediaLightbox';
 import { compressImage } from '@/lib/compressImage';
+
+const WAVE = [5,10,7,15,9,18,13,7,19,11,5,13,17,9,15,7,11,19,5,13,9,17,7,15];
+
+function VoicePlayer({ src, isMe }) {
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const audioRef = useRef(null);
+
+  const toggle = () => {
+    if (!audioRef.current) return;
+    if (playing) { audioRef.current.pause(); setPlaying(false); }
+    else { audioRef.current.play(); setPlaying(true); }
+  };
+
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+  return (
+    <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-2xl" style={{
+      backgroundColor: isMe ? 'var(--primary)' : 'var(--surface)',
+      border: isMe ? 'none' : '1px solid var(--border)',
+      minWidth: '200px', maxWidth: '260px',
+    }}>
+      <audio ref={audioRef} src={src}
+        onTimeUpdate={e => setProgress(e.target.currentTime / (e.target.duration || 1))}
+        onLoadedMetadata={e => setDuration(e.target.duration)}
+        onEnded={() => { setPlaying(false); setProgress(0); if (audioRef.current) audioRef.current.currentTime = 0; }}
+      />
+      <button onClick={toggle} className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+        style={{ backgroundColor: isMe ? 'rgba(255,255,255,0.2)' : 'var(--primary-100)' }}>
+        {playing
+          ? <Pause className="w-3.5 h-3.5" style={{ color: isMe ? '#fff' : 'var(--primary)' }} />
+          : <Play  className="w-3.5 h-3.5 ml-0.5" style={{ color: isMe ? '#fff' : 'var(--primary)' }} />}
+      </button>
+      <div className="flex-1 flex items-center gap-px" style={{ height: '24px' }}>
+        {WAVE.map((h, i) => {
+          const filled = i / WAVE.length < progress;
+          return (
+            <div key={i} style={{
+              width: '3px', borderRadius: '2px', height: `${h}px`,
+              backgroundColor: isMe
+                ? (filled ? '#fff' : 'rgba(255,255,255,0.3)')
+                : (filled ? 'var(--primary)' : 'var(--border)'),
+              transition: 'background-color 0.1s',
+            }} />
+          );
+        })}
+      </div>
+      <span className="text-[10px] font-semibold flex-shrink-0"
+        style={{ color: isMe ? 'rgba(255,255,255,0.7)' : 'var(--text-muted)', fontFamily: "'DM Sans',sans-serif" }}>
+        {duration > 0 ? fmt(playing ? audioRef.current?.currentTime || 0 : duration) : '0:00'}
+      </span>
+    </div>
+  );
+}
 
 function timeAgo(d) {
   const s = (Date.now() - new Date(d)) / 1000;
@@ -38,11 +93,17 @@ export default function DirectChatPage() {
   const [incomingCall, setIncomingCall] = useState(null);
   const [lightboxIdx, setLightboxIdx] = useState(null);
   const [replyTo, setReplyTo] = useState(null);
+  const [voiceState, setVoiceState] = useState('idle'); // idle | recording | preview
+  const [voiceTimer, setVoiceTimer] = useState(0);
+  const [voiceDataUrl, setVoiceDataUrl] = useState(null);
   const fileRef = useRef(null);
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
   const touchStartX = useRef(null);
   const touchMsgId = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const chunksRef = useRef([]);
+  const timerRef = useRef(null);
 
   useEffect(() => {
     if (!loading && !user) router.push('/login');
@@ -140,6 +201,61 @@ export default function DirectChatPage() {
       });
       setInput('');
       setMediaPreview(null);
+      setReplyTo(null);
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to send');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
+      const mr = new MediaRecorder(stream, { mimeType });
+      chunksRef.current = [];
+      mr.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+      mr.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        const blob = new Blob(chunksRef.current, { type: mimeType });
+        const reader = new FileReader();
+        reader.onload = () => { setVoiceDataUrl(reader.result); setVoiceState('preview'); };
+        reader.readAsDataURL(blob);
+      };
+      mr.start();
+      mediaRecorderRef.current = mr;
+      setVoiceState('recording');
+      setVoiceTimer(0);
+      timerRef.current = setInterval(() => setVoiceTimer(t => t + 1), 1000);
+    } catch {
+      toast.error('Microphone access denied');
+    }
+  };
+
+  const stopRecording = () => {
+    clearInterval(timerRef.current);
+    mediaRecorderRef.current?.stop();
+  };
+
+  const cancelRecording = () => {
+    clearInterval(timerRef.current);
+    mediaRecorderRef.current?.stop();
+    mediaRecorderRef.current = null;
+    chunksRef.current = [];
+    setVoiceState('idle');
+    setVoiceDataUrl(null);
+    setVoiceTimer(0);
+  };
+
+  const sendVoice = async () => {
+    if (!voiceDataUrl || sending) return;
+    setSending(true);
+    try {
+      await api.post(`/direct/${convId}/messages`, { media_url: voiceDataUrl, reply_to_id: replyTo?.id || undefined });
+      setVoiceState('idle');
+      setVoiceDataUrl(null);
+      setVoiceTimer(0);
       setReplyTo(null);
     } catch (err) {
       toast.error(err.response?.data?.error || 'Failed to send');
@@ -366,17 +482,19 @@ export default function DirectChatPage() {
                     </div>
                   )}
                   {m.media_url && (
-                    <div className="mb-1 rounded-xl overflow-hidden" style={{ maxWidth: '220px' }}>
-                      {m.media_url.startsWith('data:video') || m.media_url.includes('video/')
-                        ? <video src={m.media_url} controls className="w-full rounded-xl" style={{ maxHeight: '180px' }} />
-                        : <img
-                            src={m.media_url} alt="media" className="w-full rounded-xl cursor-pointer"
-                            style={{ maxHeight: '220px', objectFit: 'cover' }}
-                            onClick={() => {
-                              const allMedia = messages.filter(x=>x.media_url && !x.media_url.startsWith('data:video')).map(x=>x.media_url);
-                              setLightboxIdx(allMedia.indexOf(m.media_url));
-                            }}
-                          />}
+                    <div className="mb-1">
+                      {m.media_url.startsWith('data:audio') || m.media_url.startsWith('data:audio') || /audio/.test(m.media_url.split(';')[0])
+                        ? <VoicePlayer src={m.media_url} isMe={isMe} />
+                        : m.media_url.startsWith('data:video') || m.media_url.includes('video/')
+                          ? <video src={m.media_url} controls className="w-full rounded-xl" style={{ maxHeight: '180px', maxWidth: '220px' }} />
+                          : <img
+                              src={m.media_url} alt="media" className="rounded-xl cursor-pointer"
+                              style={{ maxHeight: '220px', maxWidth: '220px', objectFit: 'cover' }}
+                              onClick={() => {
+                                const allMedia = messages.filter(x=>x.media_url && !x.media_url.startsWith('data:video') && !x.media_url.startsWith('data:audio')).map(x=>x.media_url);
+                                setLightboxIdx(allMedia.indexOf(m.media_url));
+                              }}
+                            />}
                     </div>
                   )}
                   {m.content && (
@@ -434,32 +552,86 @@ export default function DirectChatPage() {
             </button>
           </div>
         )}
-        <div className="flex gap-2 items-center">
-          <input type="file" ref={fileRef} className="hidden" accept="image/*,video/*" onChange={pickFile} />
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            className="btn-ghost p-2 rounded-full flex-shrink-0"
-          >
-            <ImageIcon className="w-5 h-5" style={{ color: 'var(--text-muted)' }} />
-          </button>
-          <input
-            ref={inputRef}
-            className="input flex-1 rounded-full text-sm"
-            placeholder="Type a message…"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            style={{ backgroundColor: 'var(--surface)' }}
-          />
-          <button
-            type="submit"
-            disabled={(!input.trim() && !mediaPreview) || sending}
-            className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 transition-all"
-            style={{ backgroundColor: (input.trim() || mediaPreview) ? 'var(--primary)' : 'var(--border)' }}
-          >
-            <Send className="w-4 h-4 text-white" />
-          </button>
-        </div>
+        {voiceState === 'recording' && (
+          <div className="flex gap-2 items-center">
+            <div className="flex-1 flex items-center gap-3 px-4 py-2 rounded-full"
+              style={{ backgroundColor: 'var(--surface)', border: '1.5px solid var(--primary)' }}>
+              <span className="w-2 h-2 rounded-full animate-pulse flex-shrink-0" style={{ backgroundColor: '#ef4444' }} />
+              <span className="text-sm font-semibold tabular-nums" style={{ color: 'var(--text-primary)' }}>
+                {Math.floor(voiceTimer/60)}:{String(voiceTimer%60).padStart(2,'0')}
+              </span>
+              <div className="flex-1 flex items-center gap-px" style={{ height: '20px' }}>
+                {WAVE.slice(0,16).map((h,i) => (
+                  <div key={i} style={{ width:'3px', borderRadius:'2px', height:`${h}px`,
+                    backgroundColor:'var(--primary)', opacity: 0.4 + (i%3)*0.2 }} />
+                ))}
+              </div>
+            </div>
+            <button type="button" onClick={cancelRecording}
+              className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
+              style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}>
+              <X className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
+            </button>
+            <button type="button" onClick={stopRecording}
+              className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
+              style={{ backgroundColor: '#ef4444' }}>
+              <Square className="w-4 h-4 text-white" fill="white" />
+            </button>
+          </div>
+        )}
+        {voiceState === 'preview' && voiceDataUrl && (
+          <div className="flex gap-2 items-center">
+            <div className="flex-1">
+              <VoicePlayer src={voiceDataUrl} isMe={false} />
+            </div>
+            <button type="button" onClick={cancelRecording}
+              className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
+              style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}>
+              <X className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
+            </button>
+            <button type="button" onClick={sendVoice} disabled={sending}
+              className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
+              style={{ backgroundColor: 'var(--primary)' }}>
+              <Send className="w-4 h-4 text-white" />
+            </button>
+          </div>
+        )}
+        {voiceState === 'idle' && (
+          <div className="flex gap-2 items-center">
+            <input type="file" ref={fileRef} className="hidden" accept="image/*,video/*" onChange={pickFile} />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="btn-ghost p-2 rounded-full flex-shrink-0"
+            >
+              <ImageIcon className="w-5 h-5" style={{ color: 'var(--text-muted)' }} />
+            </button>
+            <input
+              ref={inputRef}
+              className="input flex-1 rounded-full text-sm"
+              placeholder="Type a message…"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              style={{ backgroundColor: 'var(--surface)' }}
+            />
+            {!input.trim() && !mediaPreview ? (
+              <button type="button" onClick={startRecording}
+                className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
+                style={{ backgroundColor: 'var(--primary)' }}>
+                <Mic className="w-4 h-4 text-white" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={(!input.trim() && !mediaPreview) || sending}
+                className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 transition-all"
+                style={{ backgroundColor: 'var(--primary)' }}
+              >
+                <Send className="w-4 h-4 text-white" />
+              </button>
+            )}
+          </div>
+        )}
       </form>
     </div>
   );

@@ -1,0 +1,42 @@
+{
+  "packageId": "app.vercel.client_nu_pearl.twa",
+  "host": "client-nu-pearl.vercel.app",
+  "name": "StarTalk",
+  "launcherName": "StarTalk",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#3B6FF5",
+  "navigationColor": "#09090F",
+  "navigationColorDark": "#09090F",
+  "navigationDividerColor": "#09090F",
+  "navigationDividerColorDark": "#09090F",
+  "backgroundColor": "#09090F",
+  "enableNotifications": false,
+  "startUrl": "/dashboard",
+  "iconUrl": "https://client-nu-pearl.vercel.app/icon-512.png",
+  "maskableIconUrl": "https://client-nu-pearl.vercel.app/icon-512.png",
+  "monochromeIconUrl": "https://client-nu-pearl.vercel.app/icon-512.png",
+  "appVersion": "1",
+  "appVersionName": "1.0.0",
+  "signingKey": {
+    "path": "android.keystore",
+    "alias": "startalk"
+  },
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "fullScopeUrl": "https://client-nu-pearl.vercel.app/",
+  "minSdkVersion": 19,
+  "targetSdkVersion": 34,
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://client-nu-pearl.vercel.app/manifest.json",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullscreen": false,
+  "fingerprints": []
+}
