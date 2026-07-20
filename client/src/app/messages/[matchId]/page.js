@@ -6,7 +6,8 @@ import { useAuth } from '@/context/AuthContext';
 import { getSocket } from '@/lib/socket';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
-import { Send, ArrowLeft, Mic, Square, Play, Pause, X, CornerUpLeft } from 'lucide-react';
+import { Send, ArrowLeft, Mic, Square, Play, Pause, X, CornerUpLeft, Image as ImageIcon } from 'lucide-react';
+import { compressImage } from '@/lib/compressImage';
 
 const WAVE = [5,10,7,15,9,18,13,7,19,11,5,13,17,9,15,7,11,19,5,13,9,17,7,15];
 
@@ -73,8 +74,10 @@ export default function ChatPage() {
   const [voiceState, setVoiceState] = useState('idle'); // idle | recording | preview
   const [voiceTimer, setVoiceTimer] = useState(0);
   const [voiceDataUrl, setVoiceDataUrl] = useState(null);
+  const [mediaPreview, setMediaPreview] = useState(null);
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
+  const fileRef = useRef(null);
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
   const timerRef = useRef(null);
@@ -109,11 +112,36 @@ export default function ChatPage() {
 
   const send = (e) => {
     e.preventDefault();
-    if (!input.trim()) return;
+    if (!input.trim() && !mediaPreview) return;
     const socket = getSocket(token);
-    socket.emit('send_message', { matchId, content: input.trim(), reply_to_id: replyTo?.id || undefined });
+    socket.emit('send_message', {
+      matchId,
+      content: input.trim() || undefined,
+      media_url: mediaPreview || undefined,
+      reply_to_id: replyTo?.id || undefined,
+    });
     setInput('');
+    setMediaPreview(null);
     setReplyTo(null);
+  };
+
+  const pickFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) { toast.error('File too large (max 20MB)'); return; }
+    e.target.value = '';
+    try {
+      if (file.type.startsWith('image/')) {
+        const compressed = await compressImage(file);
+        setMediaPreview(compressed);
+      } else {
+        const reader = new FileReader();
+        reader.onload = () => setMediaPreview(reader.result);
+        reader.readAsDataURL(file);
+      }
+    } catch {
+      toast.error('Failed to process file');
+    }
   };
 
   const startReply = (m) => {
@@ -259,6 +287,20 @@ export default function ChatPage() {
                       {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </p>
                   </>
+                ) : m.media_url ? (
+                  <>
+                    <div className="rounded-xl overflow-hidden" style={{ maxWidth: '220px' }}>
+                      {m.media_url.startsWith('data:video') || m.media_url.includes('video/')
+                        ? <video src={m.media_url} controls className="w-full rounded-xl" style={{ maxHeight: '180px' }} />
+                        : <img src={m.media_url} alt="media" className="w-full rounded-xl" style={{ maxHeight: '220px', objectFit: 'cover' }} />}
+                    </div>
+                    {m.content && (
+                      <p className="text-sm mt-1 px-1" style={{ color: mine ? 'var(--text-primary)' : 'var(--text-primary)' }}>{m.content}</p>
+                    )}
+                    <p className="text-[10px] mt-0.5 px-1" style={{ color: 'var(--text-muted)' }}>
+                      {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  </>
                 ) : (
                   <div
                     className="px-4 py-2.5 text-sm"
@@ -345,27 +387,45 @@ export default function ChatPage() {
         )}
 
         {voiceState === 'idle' && (
-          <form onSubmit={send} className="flex gap-2 items-center">
-            <input
-              ref={inputRef}
-              className="input rounded-full flex-1"
-              placeholder="Message…"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              style={{ backgroundColor: 'var(--surface)' }}
-            />
-            {!input.trim() ? (
-              <button type="button" onClick={startRecording}
-                className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: 'var(--primary)' }}>
-                <Mic className="w-4 h-4 text-white" />
-              </button>
-            ) : (
-              <button type="submit"
-                className="btn-primary w-10 h-10 rounded-full p-0 flex items-center justify-center flex-shrink-0">
-                <Send className="w-4 h-4" />
-              </button>
+          <form onSubmit={send} className="flex flex-col gap-2">
+            {mediaPreview && (
+              <div className="relative inline-block self-start">
+                {mediaPreview.startsWith('data:video')
+                  ? <video src={mediaPreview} className="h-16 rounded-lg" />
+                  : <img src={mediaPreview} alt="preview" className="h-16 rounded-lg object-cover" />}
+                <button type="button" onClick={() => setMediaPreview(null)}
+                  className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-white"
+                  style={{ backgroundColor: 'var(--primary)' }}>
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
             )}
+            <div className="flex gap-2 items-center">
+              <input type="file" ref={fileRef} className="hidden" accept="image/*,video/*" onChange={pickFile} />
+              <button type="button" onClick={() => fileRef.current?.click()} className="btn-ghost p-2 rounded-full flex-shrink-0">
+                <ImageIcon className="w-5 h-5" style={{ color: 'var(--text-muted)' }} />
+              </button>
+              <input
+                ref={inputRef}
+                className="input rounded-full flex-1"
+                placeholder="Message…"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                style={{ backgroundColor: 'var(--surface)' }}
+              />
+              {!input.trim() && !mediaPreview ? (
+                <button type="button" onClick={startRecording}
+                  className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
+                  style={{ backgroundColor: 'var(--primary)' }}>
+                  <Mic className="w-4 h-4 text-white" />
+                </button>
+              ) : (
+                <button type="submit"
+                  className="btn-primary w-10 h-10 rounded-full p-0 flex items-center justify-center flex-shrink-0">
+                  <Send className="w-4 h-4" />
+                </button>
+              )}
+            </div>
           </form>
         )}
       </div>
