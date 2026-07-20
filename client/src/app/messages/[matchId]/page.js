@@ -6,7 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { getSocket } from '@/lib/socket';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
-import { Send, ArrowLeft, Mic, Square, Play, Pause, X } from 'lucide-react';
+import { Send, ArrowLeft, Mic, Square, Play, Pause, X, CornerUpLeft } from 'lucide-react';
 
 const WAVE = [5,10,7,15,9,18,13,7,19,11,5,13,17,9,15,7,11,19,5,13,9,17,7,15];
 
@@ -69,6 +69,7 @@ export default function ChatPage() {
   const router = useRouter();
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
+  const [replyTo, setReplyTo] = useState(null);
   const [voiceState, setVoiceState] = useState('idle'); // idle | recording | preview
   const [voiceTimer, setVoiceTimer] = useState(0);
   const [voiceDataUrl, setVoiceDataUrl] = useState(null);
@@ -77,6 +78,8 @@ export default function ChatPage() {
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
   const timerRef = useRef(null);
+  const touchStartX = useRef(null);
+  const touchMsgId = useRef(null);
 
   useEffect(() => {
     if (!loading && !user) router.push('/login');
@@ -108,8 +111,14 @@ export default function ChatPage() {
     e.preventDefault();
     if (!input.trim()) return;
     const socket = getSocket(token);
-    socket.emit('send_message', { matchId, content: input.trim() });
+    socket.emit('send_message', { matchId, content: input.trim(), reply_to_id: replyTo?.id || undefined });
     setInput('');
+    setReplyTo(null);
+  };
+
+  const startReply = (m) => {
+    setReplyTo({ id: m.id, content: m.content, sender_name: m.sender_id === user.id ? 'You' : 'Them' });
+    inputRef.current?.focus();
   };
 
   const startRecording = async () => {
@@ -143,7 +152,7 @@ export default function ChatPage() {
 
   const cancelRecording = () => {
     clearInterval(timerRef.current);
-    mediaRecorderRef.current?.stop();
+    if (mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop();
     mediaRecorderRef.current = null;
     chunksRef.current = [];
     setVoiceState('idle');
@@ -154,10 +163,33 @@ export default function ChatPage() {
   const sendVoice = () => {
     if (!voiceDataUrl) return;
     const socket = getSocket(token);
-    socket.emit('send_message', { matchId, media_url: voiceDataUrl });
+    socket.emit('send_message', { matchId, media_url: voiceDataUrl, reply_to_id: replyTo?.id || undefined });
     setVoiceState('idle');
     setVoiceDataUrl(null);
     setVoiceTimer(0);
+    setReplyTo(null);
+  };
+
+  const onTouchStart = (e, m) => {
+    touchStartX.current = e.touches[0].clientX;
+    touchMsgId.current = m.id;
+  };
+  const onTouchMove = (e, m) => {
+    if (touchMsgId.current !== m.id) return;
+    const dx = e.touches[0].clientX - touchStartX.current;
+    if (dx > 0) {
+      e.currentTarget.style.transform = `translateX(${Math.min(dx, 72)}px)`;
+      e.currentTarget.style.transition = 'none';
+    }
+  };
+  const onTouchEnd = (e, m) => {
+    if (touchMsgId.current !== m.id) return;
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    e.currentTarget.style.transform = '';
+    e.currentTarget.style.transition = 'transform 0.2s ease';
+    if (dx > 55) startReply(m);
+    touchStartX.current = null;
+    touchMsgId.current = null;
   };
 
   if (loading || !user) return null;
@@ -168,16 +200,14 @@ export default function ChatPage() {
 
       {/* Chat header */}
       <div
-        className="md:ml-0 sticky top-0 z-30 flex items-center gap-3 px-4 py-3 border-b"
-        style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', marginLeft: 0 }}
+        className="sticky top-0 z-30 flex items-center gap-3 px-4 py-3 border-b"
+        style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)' }}
       >
         <button onClick={() => router.push('/messages')} className="btn-ghost p-1.5 rounded-full">
           <ArrowLeft className="w-5 h-5" />
         </button>
-        <div
-          className="avatar w-8 h-8 text-xs font-bold flex items-center justify-center"
-          style={{ backgroundColor: 'var(--primary-100)', color: 'var(--primary)' }}
-        >
+        <div className="avatar w-8 h-8 text-xs font-bold flex items-center justify-center"
+          style={{ backgroundColor: 'var(--primary-100)', color: 'var(--primary)' }}>
           C
         </div>
         <span className="font-semibold text-sm" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
@@ -196,30 +226,56 @@ export default function ChatPage() {
           const mine = m.sender_id === user.id;
           const isAudio = m.media_url && /^data:audio/.test(m.media_url);
           return (
-            <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-              {isAudio ? (
-                <div>
-                  <VoicePlayer src={m.media_url} isMe={mine} />
-                  <p className="text-[10px] mt-0.5 px-1" style={{ color: 'var(--text-muted)', textAlign: mine ? 'right' : 'left' }}>
-                    {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </p>
-                </div>
-              ) : (
-                <div
-                  className="max-w-[72%] px-4 py-2.5 text-sm"
-                  style={{
-                    backgroundColor: mine ? 'var(--primary)' : 'var(--surface)',
-                    color: mine ? '#ffffff' : 'var(--text-primary)',
-                    borderRadius: mine ? '20px 20px 4px 20px' : '20px 20px 20px 4px',
-                    border: mine ? 'none' : '1px solid var(--border)',
-                  }}
-                >
-                  <p style={{ fontFamily: "'DM Sans', sans-serif" }}>{m.content}</p>
-                  <p className="text-[10px] mt-1 text-right" style={{ color: mine ? 'rgba(255,255,255,0.65)' : 'var(--text-muted)' }}>
-                    {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </p>
-                </div>
-              )}
+            <div
+              key={m.id}
+              className={`flex gap-2 items-end group ${mine ? 'flex-row-reverse' : ''}`}
+              onTouchStart={e => onTouchStart(e, m)}
+              onTouchMove={e => onTouchMove(e, m)}
+              onTouchEnd={e => onTouchEnd(e, m)}
+              style={{ touchAction: 'pan-y' }}
+            >
+              {/* Reply button */}
+              <button
+                onClick={() => startReply(m)}
+                className={`flex md:opacity-0 md:group-hover:opacity-100 transition-opacity p-1.5 rounded-full flex-shrink-0 opacity-40 active:opacity-100 ${mine ? 'order-last' : ''}`}
+                style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-muted)' }}
+                title="Reply"
+              >
+                <CornerUpLeft className="w-3.5 h-3.5" />
+              </button>
+
+              <div className={`max-w-[70%] flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
+                {m.reply_to_content && (
+                  <div className="px-3 py-1.5 rounded-xl text-xs mb-1 max-w-full truncate"
+                    style={{ backgroundColor: 'var(--surface)', borderLeft: '3px solid var(--primary)', color: 'var(--text-secondary)', opacity: 0.85 }}>
+                    <span className="font-semibold" style={{ color: 'var(--primary)' }}>{m.reply_to_sender_name}</span>
+                    {' · '}{m.reply_to_content}
+                  </div>
+                )}
+                {isAudio ? (
+                  <>
+                    <VoicePlayer src={m.media_url} isMe={mine} />
+                    <p className="text-[10px] mt-0.5 px-1" style={{ color: 'var(--text-muted)' }}>
+                      {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  </>
+                ) : (
+                  <div
+                    className="px-4 py-2.5 text-sm"
+                    style={{
+                      backgroundColor: mine ? 'var(--primary)' : 'var(--surface)',
+                      color: mine ? '#ffffff' : 'var(--text-primary)',
+                      borderRadius: mine ? '20px 20px 4px 20px' : '20px 20px 20px 4px',
+                      border: mine ? 'none' : '1px solid var(--border)',
+                    }}
+                  >
+                    <p style={{ fontFamily: "'DM Sans', sans-serif" }}>{m.content}</p>
+                    <p className="text-[10px] mt-1 text-right" style={{ color: mine ? 'rgba(255,255,255,0.65)' : 'var(--text-muted)' }}>
+                      {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
           );
         })}
@@ -227,7 +283,21 @@ export default function ChatPage() {
       </div>
 
       {/* Input */}
-      <div className="px-4 py-3 border-t" style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)' }}>
+      <div className="px-4 py-3 border-t flex flex-col gap-2" style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)' }}>
+        {replyTo && (
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl"
+            style={{ backgroundColor: 'var(--surface)', borderLeft: '3px solid var(--primary)' }}>
+            <CornerUpLeft className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--primary)' }} />
+            <div className="flex-1 min-w-0">
+              <p className="text-[11px] font-semibold" style={{ color: 'var(--primary)' }}>{replyTo.sender_name}</p>
+              <p className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>{replyTo.content || '🎤 Voice message'}</p>
+            </div>
+            <button type="button" onClick={() => setReplyTo(null)} className="p-1 rounded-full flex-shrink-0" style={{ color: 'var(--text-muted)' }}>
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         {voiceState === 'recording' && (
           <div className="flex gap-2 items-center">
             <div className="flex-1 flex items-center gap-3 px-4 py-2 rounded-full"
@@ -255,6 +325,7 @@ export default function ChatPage() {
             </button>
           </div>
         )}
+
         {voiceState === 'preview' && voiceDataUrl && (
           <div className="flex gap-2 items-center">
             <div className="flex-1">
@@ -272,6 +343,7 @@ export default function ChatPage() {
             </button>
           </div>
         )}
+
         {voiceState === 'idle' && (
           <form onSubmit={send} className="flex gap-2 items-center">
             <input

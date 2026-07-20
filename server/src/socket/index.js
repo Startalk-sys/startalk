@@ -76,7 +76,7 @@ module.exports = function initSocket(io) {
     });
     socket.on('leave_match', (matchId) => socket.leave(`match:${matchId}`));
 
-    socket.on('send_message', async ({ matchId, content, media_url }) => {
+    socket.on('send_message', async ({ matchId, content, media_url, reply_to_id }) => {
       if (!content?.trim() && !media_url) return;
       try {
         const { rows: access } = await db.query(
@@ -88,9 +88,20 @@ module.exports = function initSocket(io) {
           [matchId, socket.user.id]
         );
         if (!access.length) return;
+
+        let replyContent = null, replySenderName = null;
+        if (reply_to_id) {
+          const { rows: [replied] } = await db.query(
+            `SELECT m.content, u.name FROM messages m JOIN users u ON u.id = m.sender_id WHERE m.id = $1`,
+            [reply_to_id]
+          );
+          if (replied) { replyContent = replied.content; replySenderName = replied.name; }
+        }
+
         const { rows } = await db.query(
-          'INSERT INTO messages (match_id, sender_id, content, media_url) VALUES ($1,$2,$3,$4) RETURNING *',
-          [matchId, socket.user.id, content?.trim() || null, media_url || null]
+          `INSERT INTO messages (match_id, sender_id, content, media_url, reply_to_id, reply_to_content, reply_to_sender_name)
+           VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+          [matchId, socket.user.id, content?.trim() || null, media_url || null, reply_to_id || null, replyContent, replySenderName]
         );
         io.to(`match:${matchId}`).emit('new_message', rows[0]);
       } catch {
