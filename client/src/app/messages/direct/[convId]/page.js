@@ -456,10 +456,10 @@ export default function DirectChatPage() {
                   </button>
                 )}
 
-                {/* Desktop reply button — shows on hover */}
+                {/* Reply button — hover on desktop, always visible on mobile */}
                 <button
                   onClick={() => startReply(m)}
-                  className={`hidden md:flex opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded-full flex-shrink-0 ${isMe ? 'order-last' : ''}`}
+                  className={`flex md:opacity-0 md:group-hover:opacity-100 transition-opacity p-1.5 rounded-full flex-shrink-0 opacity-40 active:opacity-100 ${isMe ? 'order-last' : ''}`}
                   style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-muted)' }}
                   title="Reply"
                 >
