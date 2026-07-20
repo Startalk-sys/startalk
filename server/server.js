@@ -75,7 +75,7 @@ app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 async function start() {
   // Idempotent schema patch — runs on every deploy, safe to repeat
   await db.query(
-    `ALTER TABLE community_posts ADD COLUMN IF NOT EXISTS canonical_post_id BIGINT REFERENCES community_posts(id) ON DELETE CASCADE`
+    `ALTER TABLE community_posts ADD COLUMN IF NOT EXISTS canonical_post_id INTEGER`
   ).catch(err => console.error('[SCHEMA PATCH]', err.message));
 
   // Backfill canonical_post_id for existing cross-posts that predate the column
