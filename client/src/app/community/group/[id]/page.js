@@ -281,17 +281,17 @@ export default function GroupChatPage() {
 
       {/* Header */}
       <div
-        className="fixed top-0 md:left-[245px] left-0 right-0 z-40 flex items-center gap-3 px-4 py-3 border-b"
+        className="fixed top-[56px] md:top-[64px] md:left-[245px] left-0 right-0 z-40 flex items-center gap-2 px-3 py-3 border-b"
         style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)' }}
       >
-        <button onClick={() => router.push('/messages')} className="btn-ghost p-2 rounded-full">
+        <button onClick={() => router.push('/messages')} className="btn-ghost p-2 rounded-full flex-shrink-0">
           <ArrowLeft className="w-4 h-4" />
         </button>
-        <div className="avatar w-9 h-9 flex items-center justify-center flex-shrink-0 overflow-hidden"
+        <div className="avatar w-8 h-8 flex items-center justify-center flex-shrink-0 overflow-hidden"
           style={{ backgroundColor: 'var(--primary-100)' }}>
           {group.photo_url
             ? <img src={group.photo_url} alt={group.name} className="w-full h-full object-cover" />
-            : <Users className="w-5 h-5" style={{ color: 'var(--primary)' }} />}
+            : <Users className="w-4 h-4" style={{ color: 'var(--primary)' }} />}
         </div>
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-sm truncate" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
@@ -303,18 +303,18 @@ export default function GroupChatPage() {
         </div>
         <button
           onClick={() => { setShowAddMember(true); setShowMembers(false); }}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold flex-shrink-0"
-          style={{ backgroundColor: 'var(--primary-100)', color: 'var(--primary)' }}
+          className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
+          style={{ backgroundColor: 'var(--primary-100)' }}
           title="Add member"
         >
-          <UserPlus className="w-3.5 h-3.5" /> Add
+          <UserPlus className="w-4 h-4" style={{ color: 'var(--primary)' }} />
         </button>
         {isAdmin && (
-          <button onClick={() => setShowSettings(true)} className="btn-ghost p-2 rounded-full" title="Group settings">
+          <button onClick={() => setShowSettings(true)} className="btn-ghost p-2 rounded-full flex-shrink-0" title="Group settings">
             <Settings className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
           </button>
         )}
-        <button onClick={() => setShowMembers((v) => !v)} className="btn-ghost p-2 rounded-full" title="Members">
+        <button onClick={() => setShowMembers((v) => !v)} className="btn-ghost p-2 rounded-full flex-shrink-0" title="Members">
           <Users className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
         </button>
       </div>
@@ -490,7 +490,7 @@ export default function GroupChatPage() {
       })()}
 
       {/* Messages */}
-      <main className="flex-1 overflow-y-auto px-4 space-y-3 pb-36 md:pb-24" style={{ paddingTop: '72px' }}>
+      <main className="flex-1 overflow-y-auto px-4 space-y-3 pb-36 md:pb-24" style={{ paddingTop: '128px' }}>
         <div className="max-w-2xl mx-auto py-4 space-y-3">
           {messages.length === 0 && (
             <p className="text-center text-sm py-10" style={{ color: 'var(--text-muted)' }}>
