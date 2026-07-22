@@ -79,6 +79,18 @@ async function start() {
     `ALTER TABLE community_posts ADD COLUMN IF NOT EXISTS canonical_post_id INTEGER`
   ).catch(err => console.error('[SCHEMA PATCH]', err.message));
 
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS group_invites (
+      id          SERIAL PRIMARY KEY,
+      group_id    INTEGER NOT NULL REFERENCES private_groups(id) ON DELETE CASCADE,
+      inviter_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      invitee_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status      TEXT NOT NULL DEFAULT 'pending',
+      created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (group_id, invitee_id)
+    )
+  `).catch(err => console.error('[SCHEMA group_invites]', err.message));
+
   // Backfill canonical_post_id for existing cross-posts that predate the column
   await db.query(`
     UPDATE community_posts cp

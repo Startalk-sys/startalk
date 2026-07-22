@@ -740,25 +740,91 @@ router.put('/groups/:id', auth, async (req, res) => {
   }
 });
 
-// POST /api/community/groups/:id/invite
+// POST /api/community/groups/:id/invite — send a join request (pending until accepted)
 router.post('/groups/:id/invite', auth, async (req, res) => {
   const { user_id } = req.body;
+  if (!user_id) return res.status(400).json({ error: 'user_id required' });
   try {
     const { rows: [me] } = await db.query(
       `SELECT role FROM group_members WHERE group_id=$1 AND user_id=$2`,
       [req.params.id, req.user.id]
     );
     if (!me) return res.status(403).json({ error: 'Not a group member' });
-    await db.query(
-      `INSERT INTO group_members (group_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`,
+
+    // already a member?
+    const { rows: [existing] } = await db.query(
+      `SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2`,
       [req.params.id, user_id]
     );
+    if (existing) return res.status(409).json({ error: 'Already a member' });
+
     const { rows: [group] } = await db.query(
-      `SELECT name FROM private_groups WHERE id=$1`, [req.params.id]
+      `SELECT name, created_by FROM private_groups WHERE id=$1`, [req.params.id]
     );
-    getIO().to(`user:${user_id}`).emit('community:group_invite', {
-      group_id: req.params.id, group_name: group?.name,
+    const { rows: [inviterProfile] } = await db.query(
+      `SELECT COALESCE(ip.name,sp.name,np.name,u.email) AS name
+       FROM users u
+       LEFT JOIN investor_profiles ip ON ip.user_id=u.id
+       LEFT JOIN startup_profiles  sp ON sp.user_id=u.id
+       LEFT JOIN newbie_profiles   np ON np.user_id=u.id
+       WHERE u.id=$1`, [req.user.id]
+    );
+
+    // upsert pending invite
+    const { rows: [invite] } = await db.query(
+      `INSERT INTO group_invites (group_id, inviter_id, invitee_id, status)
+       VALUES ($1,$2,$3,'pending')
+       ON CONFLICT (group_id, invitee_id) DO UPDATE SET status='pending', inviter_id=$2, created_at=NOW()
+       RETURNING id`,
+      [req.params.id, req.user.id, user_id]
+    );
+
+    getIO().to(`user:${user_id}`).emit('community:group_invite_request', {
+      invite_id: invite.id,
+      group_id: req.params.id,
+      group_name: group?.name,
+      inviter_name: inviterProfile?.name || 'Someone',
     });
+    res.json({ ok: true, invite_id: invite.id });
+  } catch (err) {
+    console.error('[GROUP INVITE]', err.message);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// POST /api/community/groups/invites/:inviteId/accept
+router.post('/groups/invites/:inviteId/accept', auth, async (req, res) => {
+  try {
+    const { rows: [invite] } = await db.query(
+      `UPDATE group_invites SET status='accepted' WHERE id=$1 AND invitee_id=$2 AND status='pending' RETURNING *`,
+      [req.params.inviteId, req.user.id]
+    );
+    if (!invite) return res.status(404).json({ error: 'Invite not found or already handled' });
+
+    await db.query(
+      `INSERT INTO group_members (group_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`,
+      [invite.group_id, req.user.id]
+    );
+    const { rows: [group] } = await db.query(
+      `SELECT name FROM private_groups WHERE id=$1`, [invite.group_id]
+    );
+    // notify inviter
+    getIO().to(`user:${invite.inviter_id}`).emit('community:group_invite_accepted', {
+      group_id: invite.group_id, group_name: group?.name,
+    });
+    res.json({ ok: true, group_id: invite.group_id });
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// POST /api/community/groups/invites/:inviteId/decline
+router.post('/groups/invites/:inviteId/decline', auth, async (req, res) => {
+  try {
+    await db.query(
+      `UPDATE group_invites SET status='declined' WHERE id=$1 AND invitee_id=$2`,
+      [req.params.inviteId, req.user.id]
+    );
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
@@ -768,12 +834,38 @@ router.post('/groups/:id/invite', auth, async (req, res) => {
 // DELETE /api/community/groups/:id/leave
 router.delete('/groups/:id/leave', auth, async (req, res) => {
   try {
+    const { rows: [group] } = await db.query(
+      `SELECT created_by FROM private_groups WHERE id=$1`, [req.params.id]
+    );
+    if (group?.created_by === req.user.id) {
+      return res.status(403).json({ error: 'Creator cannot leave — delete the group instead' });
+    }
     await db.query(
       `DELETE FROM group_members WHERE group_id=$1 AND user_id=$2`,
       [req.params.id, req.user.id]
     );
     res.json({ ok: true });
   } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// DELETE /api/community/groups/:id — delete group (creator only)
+router.delete('/groups/:id', auth, async (req, res) => {
+  try {
+    const { rows: [group] } = await db.query(
+      `SELECT created_by FROM private_groups WHERE id=$1`, [req.params.id]
+    );
+    if (!group) return res.status(404).json({ error: 'Group not found' });
+    if (group.created_by !== req.user.id) return res.status(403).json({ error: 'Only the group creator can delete this group' });
+
+    await db.query(`DELETE FROM community_chat_messages WHERE group_id=$1`, [req.params.id]);
+    await db.query(`DELETE FROM group_members WHERE group_id=$1`, [req.params.id]);
+    await db.query(`DELETE FROM group_invites WHERE group_id=$1`, [req.params.id]);
+    await db.query(`DELETE FROM private_groups WHERE id=$1`, [req.params.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[GROUP DELETE]', err.message);
     res.status(500).json({ error: 'Server error' });
   }
 });
