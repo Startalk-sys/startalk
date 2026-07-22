@@ -870,24 +870,31 @@ function GroupsDrawer({ groups, onSelectGroup, onClose }) {
 }
 
 // ── Add Member Modal ──────────────────────────────────────────────
-function AddMemberModal({ group, communityMembers, onClose, onAdded }) {
-  const [selected, setSelected] = useState([]);
+function AddMemberModal({ group, onClose, onAdded }) {
+  const [query, setQuery]       = useState('');
+  const [results, setResults]   = useState([]);
+  const [searching, setSearching] = useState(false);
   const [adding, setAdding]     = useState(false);
-  const existingIds = (group.members||[]).map(m=>m.user_id);
-  const available   = communityMembers.filter(m=>!existingIds.includes(m.user_id));
+  const existingIds = new Set((group.members||[]).map(m=>m.user_id));
 
-  const toggle = (uid) => setSelected(ids=>ids.includes(uid)?ids.filter(x=>x!==uid):[...ids,uid]);
+  const search = async (q) => {
+    setQuery(q);
+    if (!q.trim()) { setResults([]); return; }
+    setSearching(true);
+    try {
+      const { data } = await api.get(`/community/search-users?q=${encodeURIComponent(q)}`);
+      setResults((data||[]).filter(u => !existingIds.has(u.id)));
+    } catch { setResults([]); }
+    finally { setSearching(false); }
+  };
 
-  const submit = async () => {
-    if (!selected.length) return;
+  const addOne = async (u) => {
     setAdding(true);
     try {
-      for (const uid of selected) {
-        await api.post(`/community/groups/${group.id}/invite`, { user_id: uid });
-      }
-      toast.success('Members added!');
-      onAdded(selected);
-      onClose();
+      await api.post(`/community/groups/${group.id}/invite`, { user_id: u.id });
+      toast.success(`${u.name} added!`);
+      setResults(r => r.filter(x => x.id !== u.id));
+      onAdded([u.id]);
     } catch (err) {
       toast.error(err.response?.data?.error||'Failed to add');
     } finally { setAdding(false); }
@@ -904,40 +911,51 @@ function AddMemberModal({ group, communityMembers, onClose, onAdded }) {
           </h2>
           <button onClick={onClose} className="btn-ghost p-1.5 rounded-full"><X className="w-4 h-4"/></button>
         </div>
-        {available.length===0 ? (
-          <p className="text-sm text-center py-4" style={{color:'var(--text-muted)'}}>No community members to add.</p>
-        ) : (
-          <div className="max-h-64 overflow-y-auto space-y-1 mb-4">
-            {available.map(m=>(
-              <button key={m.user_id} onClick={()=>toggle(m.user_id)}
-                className="flex items-center gap-2 w-full px-3 py-2 rounded-xl text-sm transition-colors"
-                style={{backgroundColor:selected.includes(m.user_id)?'var(--primary-50)':'transparent'}}>
-                <div className="w-4 h-4 rounded border flex items-center justify-center flex-shrink-0"
-                  style={{
-                    backgroundColor:selected.includes(m.user_id)?'var(--primary)':'transparent',
-                    borderColor:selected.includes(m.user_id)?'var(--primary)':'var(--border)',
-                  }}>
-                  {selected.includes(m.user_id)&&<Check className="w-2.5 h-2.5 text-white"/>}
-                </div>
-                <span style={{color:'var(--text-primary)'}}>{m.name}</span>
-              </button>
-            ))}
-          </div>
+        <input
+          className="input w-full rounded-xl text-sm mb-3"
+          placeholder="Search by name…"
+          value={query}
+          onChange={e => search(e.target.value)}
+          autoFocus
+          style={{ backgroundColor: 'var(--surface)' }}
+        />
+        {searching && <p className="text-xs text-center py-2" style={{color:'var(--text-muted)'}}>Searching…</p>}
+        {!searching && query.trim() && results.length === 0 && (
+          <p className="text-xs text-center py-2" style={{color:'var(--text-muted)'}}>No users found</p>
         )}
-        <div className="flex gap-3">
-          <button onClick={onClose} className="btn-secondary flex-1 py-2.5 rounded-lg">Cancel</button>
-          <button onClick={submit} disabled={!selected.length||adding}
-            className="btn-primary flex-1 py-2.5 rounded-lg">
-            {adding?'Adding…':'Add Selected'}
-          </button>
+        {!query.trim() && (
+          <p className="text-xs text-center py-2" style={{color:'var(--text-muted)'}}>Type a name to search</p>
+        )}
+        <div className="max-h-56 overflow-y-auto space-y-1 mb-4">
+          {results.map(u=>(
+            <div key={u.id} className="flex items-center gap-2 w-full px-3 py-2 rounded-xl"
+              style={{backgroundColor:'var(--surface)'}}>
+              <div className="avatar w-7 h-7 text-xs font-bold flex items-center justify-center flex-shrink-0 overflow-hidden"
+                style={{backgroundColor:'var(--primary-100)',color:'var(--primary)'}}>
+                {u.photo_url
+                  ? <img src={u.photo_url} alt={u.name} className="w-full h-full object-cover"/>
+                  : u.name?.[0]?.toUpperCase()||'?'}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold truncate" style={{color:'var(--text-primary)'}}>{u.name}</p>
+                <p className="text-[10px] capitalize" style={{color:'var(--text-muted)'}}>{u.role}</p>
+              </div>
+              <button onClick={() => addOne(u)} disabled={adding}
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold text-white flex-shrink-0"
+                style={{backgroundColor:'var(--primary)'}}>
+                Add
+              </button>
+            </div>
+          ))}
         </div>
+        <button onClick={onClose} className="btn-secondary w-full py-2.5 rounded-lg">Close</button>
       </div>
     </div>
   );
 }
 
 // ── Group Chat Panel (full screen) ────────────────────────────────
-function GroupChatPanel({ group, myUserId, socket, onStartCall, onClose, communityMembers }) {
+function GroupChatPanel({ group, myUserId, socket, onStartCall, onClose }) {
   const [messages, setMessages]         = useState([]);
   const [showAddMember, setShowAddMember] = useState(false);
   const [groupMembers, setGroupMembers] = useState(group.members||[]);
@@ -982,12 +1000,11 @@ function GroupChatPanel({ group, myUserId, socket, onStartCall, onClose, communi
       {showAddMember && (
         <AddMemberModal
           group={{...group, members:groupMembers}}
-          communityMembers={communityMembers}
           onClose={()=>setShowAddMember(false)}
-          onAdded={(ids)=>setGroupMembers(prev=>[...prev,...communityMembers.filter(m=>ids.includes(m.user_id)).map(m=>({user_id:m.user_id,name:m.name}))])}
+          onAdded={(ids)=>{ api.get(`/community/groups/${group.id}`).then(r=>setGroupMembers(r.data.members||[])).catch(()=>{}); }}
         />
       )}
-      <div className="flex items-center gap-3 px-4 py-3 flex-shrink-0"
+      <div className="flex items-center gap-2 px-3 py-3 flex-shrink-0"
         style={{borderBottom:'1px solid var(--border)',backgroundColor:'var(--card)'}}>
         <button onClick={onClose} className="btn-ghost p-2 rounded-full flex-shrink-0">
           <ArrowLeft className="w-4 h-4"/>
@@ -1000,12 +1017,12 @@ function GroupChatPanel({ group, myUserId, socket, onStartCall, onClose, communi
           <p className="text-xs" style={{color:'var(--text-muted)'}}>{groupMembers.length} members</p>
         </div>
         <button onClick={()=>setShowAddMember(true)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
-          style={{backgroundColor:'var(--primary-100)',color:'var(--primary)'}}>
-          <UserPlus className="w-3.5 h-3.5"/> Add Member
+          className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
+          style={{backgroundColor:'var(--primary-100)'}} title="Add member">
+          <UserPlus className="w-4 h-4" style={{color:'var(--primary)'}}/>
         </button>
         <button onClick={onStartCall}
-          className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+          className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
           style={{backgroundColor:'var(--primary-100)'}}>
           <Phone className="w-4 h-4" style={{color:'var(--primary)'}}/>
         </button>
@@ -1262,7 +1279,6 @@ function CommunityPageInner() {
           socket={socket}
           onStartCall={startGroupCall}
           onClose={()=>setSelectedGroup(null)}
-          communityMembers={members.filter(m=>m.user_id!==user.id)}
         />
       )}
 
