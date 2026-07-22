@@ -11,11 +11,59 @@ import {
   MessageCircle, Rss, Users, Plus, Send, Heart,
   MoreVertical, Trash2, X, Check, Phone,
   ArrowLeft, Lock, Sparkles, Rocket, TrendingUp, Search,
-  Image as ImageIcon, UserPlus, CornerUpLeft,
+  Image as ImageIcon, UserPlus, CornerUpLeft, Mic, Square, Play, Pause,
 } from 'lucide-react';
 import MediaLightbox from '@/components/MediaLightbox';
 import { compressImage } from '@/lib/compressImage';
 import UserProfilePeek from '@/components/UserProfilePeek';
+
+const WAVE = [5,10,7,15,9,18,13,7,19,11,5,13,17,9,15,7,11,19,5,13,9,17,7,15];
+
+function VoicePlayer({ src, isMe }) {
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const audioRef = useRef(null);
+  const toggle = () => {
+    if (!audioRef.current) return;
+    if (playing) { audioRef.current.pause(); setPlaying(false); }
+    else { audioRef.current.play(); setPlaying(true); }
+  };
+  const fmt = (s) => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+  return (
+    <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-2xl" style={{
+      backgroundColor: isMe ? 'var(--primary)' : 'var(--surface)',
+      border: isMe ? 'none' : '1px solid var(--border)',
+      minWidth: '200px', maxWidth: '260px',
+    }}>
+      <audio ref={audioRef} src={src}
+        onTimeUpdate={e => setProgress(e.target.currentTime / (e.target.duration || 1))}
+        onLoadedMetadata={e => setDuration(e.target.duration)}
+        onEnded={() => { setPlaying(false); setProgress(0); if (audioRef.current) audioRef.current.currentTime = 0; }}
+      />
+      <button onClick={toggle} className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+        style={{ backgroundColor: isMe ? 'rgba(255,255,255,0.2)' : 'var(--primary-100)' }}>
+        {playing
+          ? <Pause className="w-3.5 h-3.5" style={{ color: isMe ? '#fff' : 'var(--primary)' }} />
+          : <Play  className="w-3.5 h-3.5 ml-0.5" style={{ color: isMe ? '#fff' : 'var(--primary)' }} />}
+      </button>
+      <div className="flex-1 flex items-center gap-px" style={{ height: '24px' }}>
+        {WAVE.map((h, i) => {
+          const filled = i / WAVE.length < progress;
+          return <div key={i} style={{
+            width: '3px', borderRadius: '2px', height: `${h}px`,
+            backgroundColor: isMe ? (filled ? '#fff' : 'rgba(255,255,255,0.3)') : (filled ? 'var(--primary)' : 'var(--border)'),
+            transition: 'background-color 0.1s',
+          }} />;
+        })}
+      </div>
+      <span className="text-[10px] font-semibold flex-shrink-0"
+        style={{ color: isMe ? 'rgba(255,255,255,0.7)' : 'var(--text-muted)' }}>
+        {duration > 0 ? fmt(playing ? audioRef.current?.currentTime || 0 : duration) : '0:00'}
+      </span>
+    </div>
+  );
+}
 
 const META = {
   investor: { label:'Investor Community', icon: TrendingUp, color:'#6366f1', bg:'#eef2ff' },
@@ -514,38 +562,48 @@ function ChatBubble({ msg, isMe, onMediaClick, onAvatarClick, onReply }) {
             {' · '}{msg.reply_to_content}
           </div>
         )}
-        <div className="rounded-2xl overflow-hidden"
-          style={{
-            backgroundColor: isMe?'var(--primary)':'var(--surface)',
-            borderBottomRightRadius: isMe?4:undefined,
-            borderBottomLeftRadius: isMe?undefined:4,
-          }}>
-          {msg.media_url && (
-            msg.media_url.startsWith('data:video') || msg.media_url.includes('video/')
-              ? <video src={msg.media_url} controls className="max-w-[220px] max-h-[200px] block" />
-              : <img src={msg.media_url} alt="media"
-                  className="max-w-[220px] max-h-[200px] object-cover block cursor-pointer"
-                  onClick={() => onMediaClick?.(msg.media_url)} />
-          )}
-          {msg.content && (
-            <p className="px-3 py-2 text-sm" style={{ color: isMe?'#fff':'var(--text-primary)' }}>
-              {msg.content}
-            </p>
-          )}
-        </div>
+        {msg.media_url && /^data:audio/.test(msg.media_url) ? (
+          <VoicePlayer src={msg.media_url} isMe={isMe} />
+        ) : (
+          <div className="rounded-2xl overflow-hidden"
+            style={{
+              backgroundColor: isMe?'var(--primary)':'var(--surface)',
+              borderBottomRightRadius: isMe?4:undefined,
+              borderBottomLeftRadius: isMe?undefined:4,
+            }}>
+            {msg.media_url && (
+              msg.media_url.startsWith('data:video') || msg.media_url.includes('video/')
+                ? <video src={msg.media_url} controls className="max-w-[220px] max-h-[200px] block" />
+                : <img src={msg.media_url} alt="media"
+                    className="max-w-[220px] max-h-[200px] object-cover block cursor-pointer"
+                    onClick={() => onMediaClick?.(msg.media_url)} />
+            )}
+            {msg.content && (
+              <p className="px-3 py-2 text-sm" style={{ color: isMe?'#fff':'var(--text-primary)' }}>
+                {msg.content}
+              </p>
+            )}
+          </div>
+        )}
         <span className="text-[10px] px-1" style={{color:'var(--text-muted)'}}>{timeAgo(msg.created_at)}</span>
       </div>
     </div>
   );
 }
 
-// ── Chat Input with media upload ──────────────────────────────────
+// ── Chat Input with media upload + voice ─────────────────────────
 function ChatInput({ placeholder, onSend, replyTo, onCancelReply }) {
   const [text, setText] = useState('');
   const [media, setMedia] = useState(null);
   const [sending, setSending] = useState(false);
+  const [voiceState, setVoiceState] = useState('idle'); // idle | recording | preview
+  const [voiceTimer, setVoiceTimer] = useState(0);
+  const [voiceDataUrl, setVoiceDataUrl] = useState(null);
   const fileRef = useRef(null);
   const inputRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const chunksRef = useRef([]);
+  const timerRef = useRef(null);
 
   const pickFile = async (e) => {
     const file = e.target.files?.[0];
@@ -561,9 +619,7 @@ function ChatInput({ placeholder, onSend, replyTo, onCancelReply }) {
         reader.onload = () => setMedia(reader.result);
         reader.readAsDataURL(file);
       }
-    } catch {
-      toast.error('Failed to process file');
-    }
+    } catch { toast.error('Failed to process file'); }
   };
 
   const send = async () => {
@@ -578,6 +634,56 @@ function ChatInput({ placeholder, onSend, replyTo, onCancelReply }) {
     finally { setSending(false); }
   };
 
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
+      const mr = new MediaRecorder(stream, { mimeType });
+      chunksRef.current = [];
+      mr.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+      mr.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        const blob = new Blob(chunksRef.current, { type: mimeType });
+        const reader = new FileReader();
+        reader.onload = () => { setVoiceDataUrl(reader.result); setVoiceState('preview'); };
+        reader.readAsDataURL(blob);
+      };
+      mr.start();
+      mediaRecorderRef.current = mr;
+      setVoiceState('recording');
+      setVoiceTimer(0);
+      timerRef.current = setInterval(() => setVoiceTimer(t => t + 1), 1000);
+    } catch { toast.error('Microphone access denied'); }
+  };
+
+  const stopRecording = () => {
+    clearInterval(timerRef.current);
+    mediaRecorderRef.current?.stop();
+  };
+
+  const cancelRecording = () => {
+    clearInterval(timerRef.current);
+    if (mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop();
+    mediaRecorderRef.current = null;
+    chunksRef.current = [];
+    setVoiceState('idle');
+    setVoiceDataUrl(null);
+    setVoiceTimer(0);
+  };
+
+  const sendVoice = async () => {
+    if (!voiceDataUrl) return;
+    setSending(true);
+    try {
+      await onSend('', voiceDataUrl, replyTo?.id || null);
+      setVoiceState('idle');
+      setVoiceDataUrl(null);
+      setVoiceTimer(0);
+      onCancelReply?.();
+    } catch { toast.error('Failed to send'); }
+    finally { setSending(false); }
+  };
+
   return (
     <div className="p-3 space-y-2 flex-shrink-0" style={{borderTop:'1px solid var(--border)'}}>
       {replyTo && (
@@ -585,40 +691,99 @@ function ChatInput({ placeholder, onSend, replyTo, onCancelReply }) {
           <CornerUpLeft className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--primary)' }} />
           <div className="flex-1 min-w-0">
             <p className="text-[11px] font-semibold" style={{ color: 'var(--primary)' }}>{replyTo.sender_name}</p>
-            <p className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>{replyTo.content || '📷 Photo'}</p>
+            <p className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>{replyTo.content || '🎤 Voice message'}</p>
           </div>
           <button onClick={onCancelReply} className="p-1 rounded-full" style={{ color: 'var(--text-muted)' }}>
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
-      {media && (
-        <div className="relative inline-block">
-          <img src={media} alt="preview" className="h-20 rounded-xl object-cover"/>
-          <button onClick={()=>setMedia(null)}
-            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center"
-            style={{backgroundColor:'#dc2626'}}>
-            <X className="w-3 h-3 text-white"/>
+
+      {voiceState === 'recording' && (
+        <div className="flex gap-2 items-center">
+          <div className="flex-1 flex items-center gap-3 px-4 py-2 rounded-full"
+            style={{ backgroundColor: 'var(--surface)', border: '1.5px solid var(--primary)' }}>
+            <span className="w-2 h-2 rounded-full animate-pulse flex-shrink-0" style={{ backgroundColor: '#ef4444' }} />
+            <span className="text-sm font-semibold tabular-nums" style={{ color: 'var(--text-primary)' }}>
+              {Math.floor(voiceTimer/60)}:{String(voiceTimer%60).padStart(2,'0')}
+            </span>
+            <div className="flex-1 flex items-center gap-px" style={{ height: '20px' }}>
+              {WAVE.slice(0,16).map((h,i) => (
+                <div key={i} style={{ width:'3px', borderRadius:'2px', height:`${h}px`,
+                  backgroundColor:'var(--primary)', opacity: 0.4+(i%3)*0.2 }} />
+              ))}
+            </div>
+          </div>
+          <button type="button" onClick={cancelRecording}
+            className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
+            style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}>
+            <X className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
+          </button>
+          <button type="button" onClick={stopRecording}
+            className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
+            style={{ backgroundColor: '#ef4444' }}>
+            <Square className="w-4 h-4 text-white" fill="white" />
           </button>
         </div>
       )}
-      <div className="flex gap-2 items-center">
-        <input type="file" ref={fileRef} className="hidden" accept="image/*,video/*" onChange={pickFile}/>
-        <button onClick={()=>fileRef.current?.click()}
-          className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors"
-          title="Attach photo/video"
-          style={{backgroundColor:'var(--surface)',color:'var(--text-muted)'}}>
-          <ImageIcon className="w-4 h-4"/>
-        </button>
-        <input className="input flex-1 text-sm py-2"
-          placeholder={placeholder}
-          value={text} onChange={e=>setText(e.target.value)}
-          onKeyDown={e=>e.key==='Enter'&&!e.shiftKey&&send()} />
-        <button onClick={send} disabled={(!text.trim()&&!media)||sending}
-          className="btn-primary px-3 py-2 rounded-lg flex-shrink-0">
-          <Send className="w-4 h-4"/>
-        </button>
-      </div>
+
+      {voiceState === 'preview' && voiceDataUrl && (
+        <div className="flex gap-2 items-center">
+          <div className="flex-1"><VoicePlayer src={voiceDataUrl} isMe={false} /></div>
+          <button type="button" onClick={cancelRecording}
+            className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
+            style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}>
+            <X className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
+          </button>
+          <button type="button" onClick={sendVoice} disabled={sending}
+            className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
+            style={{ backgroundColor: 'var(--primary)' }}>
+            <Send className="w-4 h-4 text-white" />
+          </button>
+        </div>
+      )}
+
+      {voiceState === 'idle' && (
+        <>
+          {media && (
+            <div className="relative inline-block">
+              {media.startsWith('data:video')
+                ? <video src={media} className="h-20 rounded-xl" />
+                : <img src={media} alt="preview" className="h-20 rounded-xl object-cover"/>}
+              <button onClick={()=>setMedia(null)}
+                className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center"
+                style={{backgroundColor:'#dc2626'}}>
+                <X className="w-3 h-3 text-white"/>
+              </button>
+            </div>
+          )}
+          <div className="flex gap-2 items-center">
+            <input type="file" ref={fileRef} className="hidden" accept="image/*,video/*" onChange={pickFile}/>
+            <button onClick={()=>fileRef.current?.click()}
+              className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+              title="Attach photo/video"
+              style={{backgroundColor:'var(--surface)',color:'var(--text-muted)'}}>
+              <ImageIcon className="w-4 h-4"/>
+            </button>
+            <input ref={inputRef} className="input flex-1 text-sm py-2"
+              placeholder={placeholder}
+              value={text} onChange={e=>setText(e.target.value)}
+              onKeyDown={e=>e.key==='Enter'&&!e.shiftKey&&send()} />
+            {!text.trim() && !media ? (
+              <button type="button" onClick={startRecording}
+                className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
+                style={{ backgroundColor: 'var(--primary)' }}>
+                <Mic className="w-4 h-4 text-white" />
+              </button>
+            ) : (
+              <button onClick={send} disabled={(!text.trim()&&!media)||sending}
+                className="btn-primary px-3 py-2 rounded-lg flex-shrink-0">
+                <Send className="w-4 h-4"/>
+              </button>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }
