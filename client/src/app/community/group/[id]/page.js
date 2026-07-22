@@ -301,6 +301,14 @@ export default function GroupChatPage() {
             {group.members?.length || 0} members
           </p>
         </div>
+        <button
+          onClick={() => { setShowAddMember(true); setShowMembers(false); }}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold flex-shrink-0"
+          style={{ backgroundColor: 'var(--primary-100)', color: 'var(--primary)' }}
+          title="Add member"
+        >
+          <UserPlus className="w-3.5 h-3.5" /> Add
+        </button>
         {isAdmin && (
           <button onClick={() => setShowSettings(true)} className="btn-ghost p-2 rounded-full" title="Group settings">
             <Settings className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
