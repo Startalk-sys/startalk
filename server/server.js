@@ -21,6 +21,7 @@ const directRoutes        = require('./src/routes/direct');
 const waitlistRoutes      = require('./src/routes/waitlist');
 const contactRoutes          = require('./src/routes/contact');
 const connectRequestRoutes   = require('./src/routes/connect-requests');
+const pushRoutes          = require('./src/routes/push');
 const initSocket          = require('./src/socket');
 
 const app        = express();
@@ -70,6 +71,7 @@ app.use('/api/direct',        directRoutes);
 app.use('/api/waitlist',      waitlistRoutes);
 app.use('/api/contact',          contactRoutes);
 app.use('/api/connect-requests', connectRequestRoutes);
+app.use('/api/push',          pushRoutes);
 
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 
@@ -78,6 +80,28 @@ async function start() {
   await db.query(
     `ALTER TABLE community_posts ADD COLUMN IF NOT EXISTS canonical_post_id INTEGER`
   ).catch(err => console.error('[SCHEMA PATCH]', err.message));
+
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS password_reset_tokens (
+      id         SERIAL PRIMARY KEY,
+      user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      token      TEXT NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
+      used       BOOLEAN NOT NULL DEFAULT FALSE,
+      UNIQUE (user_id)
+    )
+  `).catch(err => console.error('[SCHEMA password_reset_tokens]', err.message));
+
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id         SERIAL PRIMARY KEY,
+      user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      endpoint   TEXT NOT NULL,
+      keys       JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (user_id, endpoint)
+    )
+  `).catch(err => console.error('[SCHEMA push_subscriptions]', err.message));
 
   await db.query(`
     CREATE TABLE IF NOT EXISTS group_invites (

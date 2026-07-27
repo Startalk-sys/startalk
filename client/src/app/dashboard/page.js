@@ -1208,6 +1208,17 @@ export default function DashboardPage() {
 
   useEffect(() => { if (!loading && !user) router.push('/login'); }, [user, loading, router]);
 
+  // Request push permission once per browser session after login
+  useEffect(() => {
+    if (!user) return;
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    if (Notification.permission === 'default') {
+      import('@/lib/push').then(({ requestPushPermission }) => requestPushPermission());
+    } else if (Notification.permission === 'granted') {
+      import('@/lib/push').then(({ subscribeToPush }) => subscribeToPush());
+    }
+  }, [user]);
+
   const loadMyProfile = () => {
     if (!user) return;
     const ep = user.role === 'investor' ? '/investors/profile/me' : user.role === 'startup' ? '/startups/profile/me' : '/newbies/profile/me';

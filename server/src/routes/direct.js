@@ -3,6 +3,7 @@ const auth     = require('../middleware/auth');
 const db       = require('../db');
 const { getIO } = require('../socket');
 const { encrypt, decrypt } = require('../lib/crypto');
+const notify = require('../lib/notify');
 
 // POST /api/direct/start — get-or-create a direct conversation with another user
 router.post('/start', auth, async (req, res) => {
@@ -185,16 +186,9 @@ router.post('/:id/messages', auth, async (req, res) => {
 
     // Notify recipient (non-blocking)
     setImmediate(async () => {
-      try {
-        const notifTitle = `${sender?.name || 'Someone'} sent you a message`;
-        const notifBody = (media_url && !content?.trim()) ? 'Sent a photo' : (content?.trim() || '').slice(0, 100);
-        const { rows: [n] } = await db.query(
-          `INSERT INTO notifications (user_id, type, title, body, data)
-           VALUES ($1,$2,$3,$4,$5) RETURNING *`,
-          [partnerId, 'direct_message', notifTitle, notifBody, JSON.stringify({ conversation_id: req.params.id })]
-        );
-        getIO().to(`user:${partnerId}`).emit('notification', n);
-      } catch {}
+      const notifTitle = `${sender?.name || 'Someone'} sent you a message`;
+      const notifBody = (media_url && !content?.trim()) ? 'Sent a photo' : (content?.trim() || '').slice(0, 100);
+      await notify(partnerId, 'direct_message', notifTitle, notifBody, { conversation_id: req.params.id });
     });
   } catch (err) {
     res.status(500).json({ error: 'Server error' });

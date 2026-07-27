@@ -257,7 +257,12 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <p className="mt-5 text-center text-sm" style={{ color: 'var(--text-secondary)', fontFamily: "'DM Sans', sans-serif" }}>
+          <p className="mt-3 text-center text-sm">
+            <Link href="/forgot-password" style={{ color: 'var(--text-muted)', fontFamily: "'DM Sans', sans-serif" }}>
+              Forgot password?
+            </Link>
+          </p>
+          <p className="mt-3 text-center text-sm" style={{ color: 'var(--text-secondary)', fontFamily: "'DM Sans', sans-serif" }}>
             Don't have an account?{' '}
             <Link href="/register" className="font-semibold" style={{ color: 'var(--primary)' }}>Create one</Link>
           </p>

@@ -11,7 +11,7 @@ import {
   MessageCircle, Rss, Users, Plus, Send, Heart,
   MoreVertical, Trash2, X, Check, Phone,
   ArrowLeft, Lock, Sparkles, Rocket, TrendingUp, Search,
-  Image as ImageIcon, UserPlus, CornerUpLeft, Mic, Square, Play, Pause,
+  Image as ImageIcon, UserPlus, CornerUpLeft, Mic, Square, Play, Pause, Settings,
 } from 'lucide-react';
 import MediaLightbox from '@/components/MediaLightbox';
 import { compressImage } from '@/lib/compressImage';
@@ -892,11 +892,10 @@ function AddMemberModal({ group, onClose, onAdded }) {
     setAdding(true);
     try {
       await api.post(`/community/groups/${group.id}/invite`, { user_id: u.id });
-      toast.success(`${u.name} added!`);
+      toast.success(`Invite sent to ${u.name}!`);
       setResults(r => r.filter(x => x.id !== u.id));
-      onAdded([u.id]);
     } catch (err) {
-      toast.error(err.response?.data?.error||'Failed to add');
+      toast.error(err.response?.data?.error||'Failed to send invite');
     } finally { setAdding(false); }
   };
 
@@ -980,13 +979,35 @@ function GroupChatPanel({ group, myUserId, socket, onStartCall, onClose }) {
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior:'smooth' }); }, [messages]);
 
   const [groupReply, setGroupReply] = useState(null);
+  const [showGroupSettings, setShowGroupSettings] = useState(false);
+
+  const isCreator = group.created_by === myUserId;
+  const isGroupAdmin = (group.members||[]).find(m=>m.user_id===myUserId)?.role === 'admin';
 
   const handleSend = async (content, media_url, reply_to_id) => {
     await api.post(`/community/groups/${group.id}/chat`, { content, media_url, reply_to_id });
   };
 
+  const leaveGroup = async () => {
+    if (!confirm('Leave this group?')) return;
+    try {
+      await api.delete(`/community/groups/${group.id}/leave`);
+      toast.success('Left group');
+      onClose();
+    } catch (err) { toast.error(err.response?.data?.error||'Failed to leave'); }
+  };
+
+  const deleteGroup = async () => {
+    if (!confirm('Delete this group permanently? This cannot be undone.')) return;
+    try {
+      await api.delete(`/community/groups/${group.id}`);
+      toast.success('Group deleted');
+      onClose();
+    } catch (err) { toast.error(err.response?.data?.error||'Failed to delete'); }
+  };
+
   return (
-    <div className="fixed inset-0 z-30 flex flex-col" style={{backgroundColor:'var(--bg)'}}>
+    <div className="fixed top-[56px] md:top-[64px] left-0 right-0 bottom-0 z-[60] flex flex-col" style={{backgroundColor:'var(--bg)'}}>
       {peekUser && (
         <UserProfilePeek
           userId={peekUser.userId}
@@ -1026,7 +1047,41 @@ function GroupChatPanel({ group, myUserId, socket, onStartCall, onClose }) {
           style={{backgroundColor:'var(--primary-100)'}}>
           <Phone className="w-4 h-4" style={{color:'var(--primary)'}}/>
         </button>
+        <button onClick={()=>setShowGroupSettings(true)} className="btn-ghost p-2 rounded-full flex-shrink-0" title="Settings">
+          <Settings className="w-4 h-4" style={{color:'var(--text-muted)'}}/>
+        </button>
       </div>
+      {showGroupSettings && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{backgroundColor:'rgba(0,0,0,0.6)'}}>
+          <div className="w-full max-w-sm rounded-2xl shadow-modal p-5" style={{backgroundColor:'var(--card)'}}>
+            <div className="flex items-center justify-between mb-4">
+              <p className="font-semibold" style={{fontFamily:"'Space Grotesk',sans-serif",color:'var(--text-primary)'}}>Group Settings</p>
+              <button onClick={()=>setShowGroupSettings(false)} className="btn-ghost p-1.5 rounded-full"><X className="w-4 h-4"/></button>
+            </div>
+            <div className="space-y-2">
+              {!isCreator && (
+                <button onClick={leaveGroup}
+                  className="w-full py-2.5 rounded-xl text-sm font-semibold"
+                  style={{backgroundColor:'var(--surface)',color:'var(--text-primary)'}}>
+                  Leave Group
+                </button>
+              )}
+              {isCreator && (
+                <button onClick={deleteGroup}
+                  className="w-full py-2.5 rounded-xl text-sm font-semibold text-white"
+                  style={{backgroundColor:'#ef4444'}}>
+                  Delete Group
+                </button>
+              )}
+              <button onClick={()=>setShowGroupSettings(false)}
+                className="w-full py-2.5 rounded-xl text-sm font-semibold"
+                style={{backgroundColor:'var(--surface)',color:'var(--text-muted)'}}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {lightboxIdx !== null && (() => {
         const allMedia = messages.filter(m=>m.media_url).map(m=>m.media_url);
         return (
@@ -1135,21 +1190,48 @@ function CommunityPageInner() {
       setIncomingCall({ call_id, room_url, token, caller_name, is_group: true });
     };
 
-    socket.on('community:message',  onMessage);
-    socket.on('call:incoming',      onIncoming);
-    socket.on('call:accepted',      onAccepted);
-    socket.on('call:declined',      onDeclined);
-    socket.on('call:ended',         onEnded);
-    socket.on('call:group_started', onGroupCall);
+    const onGroupInviteRequest = ({ invite_id, group_name, inviter_name }) => {
+      toast((t) => (
+        <div style={{display:'flex',flexDirection:'column',gap:'8px'}}>
+          <p style={{margin:0,fontWeight:600,fontSize:'14px'}}>{inviter_name} invited you to <b>{group_name}</b></p>
+          <div style={{display:'flex',gap:'8px'}}>
+            <button
+              style={{flex:1,padding:'6px 12px',borderRadius:'8px',background:'var(--primary)',color:'#fff',border:'none',cursor:'pointer',fontWeight:600,fontSize:'13px'}}
+              onClick={async () => {
+                toast.dismiss(t.id);
+                try {
+                  await api.post(`/community/groups/invites/${invite_id}/accept`);
+                  toast.success(`Joined ${group_name}!`);
+                } catch(e){ toast.error('Failed to join'); }
+              }}>Accept</button>
+            <button
+              style={{flex:1,padding:'6px 12px',borderRadius:'8px',background:'var(--surface)',color:'var(--text-primary)',border:'none',cursor:'pointer',fontSize:'13px'}}
+              onClick={async () => {
+                toast.dismiss(t.id);
+                await api.post(`/community/groups/invites/${invite_id}/decline`).catch(()=>{});
+              }}>Decline</button>
+          </div>
+        </div>
+      ), { duration: 30000 });
+    };
+
+    socket.on('community:message',          onMessage);
+    socket.on('call:incoming',              onIncoming);
+    socket.on('call:accepted',              onAccepted);
+    socket.on('call:declined',              onDeclined);
+    socket.on('call:ended',                 onEnded);
+    socket.on('call:group_started',         onGroupCall);
+    socket.on('community:group_invite_request', onGroupInviteRequest);
 
     return () => {
       socket.emit('community:leave_room', { community: slug });
-      socket.off('community:message',  onMessage);
-      socket.off('call:incoming',      onIncoming);
-      socket.off('call:accepted',      onAccepted);
-      socket.off('call:declined',      onDeclined);
-      socket.off('call:ended',         onEnded);
-      socket.off('call:group_started', onGroupCall);
+      socket.off('community:message',          onMessage);
+      socket.off('call:incoming',              onIncoming);
+      socket.off('call:accepted',              onAccepted);
+      socket.off('call:declined',              onDeclined);
+      socket.off('call:ended',                 onEnded);
+      socket.off('call:group_started',         onGroupCall);
+      socket.off('community:group_invite_request', onGroupInviteRequest);
     };
   }, [socket, slug]);
 

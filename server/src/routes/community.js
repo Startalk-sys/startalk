@@ -12,19 +12,7 @@ const { getIO } = require('../socket');
 const HOME = { investor: 'investor', startup: 'startup', newbie: 'newbie' };
 const VALID = ['investor','startup','newbie'];
 
-async function createNotification(userId, type, title, body, data = {}) {
-  try {
-    const { rows: [n] } = await db.query(
-      `INSERT INTO notifications (user_id, type, title, body, data)
-       VALUES ($1,$2,$3,$4,$5) RETURNING *`,
-      [userId, type, title, body, JSON.stringify(data)]
-    );
-    getIO().to(`user:${userId}`).emit('notification', n);
-    return n;
-  } catch (err) {
-    console.error('[NOTIF CREATE]', err.message);
-  }
-}
+const createNotification = require('../lib/notify');
 
 function homeCommunity(role) { return HOME[role] || null; }
 
@@ -779,12 +767,18 @@ router.post('/groups/:id/invite', auth, async (req, res) => {
       [req.params.id, req.user.id, user_id]
     );
 
+    const inviterName = inviterProfile?.name || 'Someone';
     getIO().to(`user:${user_id}`).emit('community:group_invite_request', {
       invite_id: invite.id,
       group_id: req.params.id,
       group_name: group?.name,
-      inviter_name: inviterProfile?.name || 'Someone',
+      inviter_name: inviterName,
     });
+    // Push notification so offline users receive the invite
+    createNotification(user_id, 'group_invite', `Group invite from ${inviterName}`,
+      `${inviterName} invited you to join "${group?.name}"`,
+      { invite_id: invite.id, group_id: req.params.id }
+    );
     res.json({ ok: true, invite_id: invite.id });
   } catch (err) {
     console.error('[GROUP INVITE]', err.message);

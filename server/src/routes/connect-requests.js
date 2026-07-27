@@ -3,19 +3,7 @@ const auth    = require('../middleware/auth');
 const db      = require('../db');
 const { getIO } = require('../socket');
 
-async function createNotification(userId, type, title, body, data = {}) {
-  try {
-    const { rows: [n] } = await db.query(
-      `INSERT INTO notifications (user_id, type, title, body, data)
-       VALUES ($1,$2,$3,$4,$5) RETURNING *`,
-      [userId, type, title, body, JSON.stringify(data)]
-    );
-    getIO().to(`user:${userId}`).emit('notification', n);
-    return n;
-  } catch (err) {
-    console.error('[NOTIF CREATE]', err.message);
-  }
-}
+const createNotification = require('../lib/notify');
 
 async function senderName(userId) {
   const { rows: [r] } = await db.query(

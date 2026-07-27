@@ -231,13 +231,32 @@ export default function GroupChatPage() {
   const addMember = async (userId) => {
     try {
       await api.post(`/community/groups/${id}/invite`, { user_id: userId });
-      toast.success('Member added');
-      // Refresh group members
-      const { data } = await api.get(`/community/groups/${id}`);
-      setGroup(data);
+      toast.success('Invite request sent!');
       setMemberResults((r) => r.filter((u) => u.id !== userId));
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to add member');
+      toast.error(err.response?.data?.error || 'Failed to send invite');
+    }
+  };
+
+  const leaveGroup = async () => {
+    if (!confirm('Leave this group?')) return;
+    try {
+      await api.delete(`/community/groups/${id}/leave`);
+      toast.success('Left group');
+      router.push('/messages');
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to leave');
+    }
+  };
+
+  const deleteGroup = async () => {
+    if (!confirm('Delete this group permanently? This cannot be undone.')) return;
+    try {
+      await api.delete(`/community/groups/${id}`);
+      toast.success('Group deleted');
+      router.push('/messages');
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to delete');
     }
   };
 
@@ -271,6 +290,7 @@ export default function GroupChatPage() {
   };
 
   const isAdmin = group?.my_role === 'admin';
+  const isCreator = group?.created_by === user?.id;
 
   if (loading || pageLoading || !user) return null;
   if (!group) return null;
@@ -281,7 +301,7 @@ export default function GroupChatPage() {
 
       {/* Header */}
       <div
-        className="fixed top-[56px] md:top-[64px] md:left-[245px] left-0 right-0 z-40 flex items-center gap-2 px-3 py-3 border-b"
+        className="fixed top-[56px] md:top-[64px] left-0 right-0 z-40 flex items-center gap-2 px-3 py-3 border-b"
         style={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)' }}
       >
         <button onClick={() => router.push('/messages')} className="btn-ghost p-2 rounded-full flex-shrink-0">
@@ -309,11 +329,9 @@ export default function GroupChatPage() {
         >
           <UserPlus className="w-4 h-4" style={{ color: 'var(--primary)' }} />
         </button>
-        {isAdmin && (
-          <button onClick={() => setShowSettings(true)} className="btn-ghost p-2 rounded-full flex-shrink-0" title="Group settings">
-            <Settings className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
-          </button>
-        )}
+        <button onClick={() => setShowSettings(true)} className="btn-ghost p-2 rounded-full flex-shrink-0" title="Group settings">
+          <Settings className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
+        </button>
         <button onClick={() => setShowMembers((v) => !v)} className="btn-ghost p-2 rounded-full flex-shrink-0" title="Members">
           <Users className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
         </button>
@@ -421,56 +439,67 @@ export default function GroupChatPage() {
               </button>
             </div>
 
-            {/* Photo picker */}
-            <div className="flex items-center gap-3 mb-4">
-              <div
-                className="avatar w-14 h-14 flex items-center justify-center flex-shrink-0 overflow-hidden cursor-pointer rounded-full border-2"
-                style={{ backgroundColor: 'var(--primary-100)', borderColor: 'var(--border)' }}
-                onClick={() => settingsPhotoRef.current?.click()}
-              >
-                {settingsPhoto || group.photo_url
-                  ? <img src={settingsPhoto || group.photo_url} alt="group" className="w-full h-full object-cover" />
-                  : <Users className="w-7 h-7" style={{ color: 'var(--primary)' }} />}
-              </div>
-              <div>
-                <input type="file" ref={settingsPhotoRef} className="hidden" accept="image/*" onChange={pickSettingsPhoto} />
-                <button
+            {isAdmin && (<>
+              {/* Photo picker */}
+              <div className="flex items-center gap-3 mb-4">
+                <div
+                  className="avatar w-14 h-14 flex items-center justify-center flex-shrink-0 overflow-hidden cursor-pointer rounded-full border-2"
+                  style={{ backgroundColor: 'var(--primary-100)', borderColor: 'var(--border)' }}
                   onClick={() => settingsPhotoRef.current?.click()}
-                  className="text-xs font-semibold"
-                  style={{ color: 'var(--primary)' }}
                 >
-                  Change photo
-                </button>
-                {settingsPhoto && (
-                  <button onClick={() => setSettingsPhoto(null)} className="block text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                    Remove
+                  {settingsPhoto || group.photo_url
+                    ? <img src={settingsPhoto || group.photo_url} alt="group" className="w-full h-full object-cover" />
+                    : <Users className="w-7 h-7" style={{ color: 'var(--primary)' }} />}
+                </div>
+                <div>
+                  <input type="file" ref={settingsPhotoRef} className="hidden" accept="image/*" onChange={pickSettingsPhoto} />
+                  <button onClick={() => settingsPhotoRef.current?.click()} className="text-xs font-semibold" style={{ color: 'var(--primary)' }}>
+                    Change photo
                   </button>
-                )}
+                  {settingsPhoto && (
+                    <button onClick={() => setSettingsPhoto(null)} className="block text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>Remove</button>
+                  )}
+                </div>
               </div>
+              <label className="block text-xs font-semibold mb-1" style={{ color: 'var(--text-muted)' }}>Group Name</label>
+              <input
+                className="input w-full rounded-xl text-sm mb-3"
+                value={settingsName}
+                onChange={(e) => setSettingsName(e.target.value)}
+                style={{ backgroundColor: 'var(--surface)' }}
+              />
+              <label className="block text-xs font-semibold mb-1" style={{ color: 'var(--text-muted)' }}>Description</label>
+              <textarea
+                className="input w-full rounded-xl text-sm mb-4 resize-none"
+                rows={3}
+                value={settingsDesc}
+                onChange={(e) => setSettingsDesc(e.target.value)}
+                style={{ backgroundColor: 'var(--surface)' }}
+              />
+              <button
+                onClick={saveSettings}
+                disabled={settingsSaving || !settingsName.trim()}
+                className="btn-primary w-full rounded-xl py-2.5 text-sm font-semibold"
+              >
+                {settingsSaving ? 'Saving…' : 'Save Changes'}
+              </button>
+            </>)}
+            <div className="mt-4 pt-4 border-t space-y-2" style={{ borderColor: 'var(--border)' }}>
+              {!isCreator && (
+                <button onClick={leaveGroup}
+                  className="w-full py-2.5 rounded-xl text-sm font-semibold"
+                  style={{ backgroundColor: 'var(--surface)', color: 'var(--text-primary)' }}>
+                  Leave Group
+                </button>
+              )}
+              {isCreator && (
+                <button onClick={deleteGroup}
+                  className="w-full py-2.5 rounded-xl text-sm font-semibold text-white"
+                  style={{ backgroundColor: '#ef4444' }}>
+                  Delete Group
+                </button>
+              )}
             </div>
-
-            <label className="block text-xs font-semibold mb-1" style={{ color: 'var(--text-muted)' }}>Group Name</label>
-            <input
-              className="input w-full rounded-xl text-sm mb-3"
-              value={settingsName}
-              onChange={(e) => setSettingsName(e.target.value)}
-              style={{ backgroundColor: 'var(--surface)' }}
-            />
-            <label className="block text-xs font-semibold mb-1" style={{ color: 'var(--text-muted)' }}>Description</label>
-            <textarea
-              className="input w-full rounded-xl text-sm mb-4 resize-none"
-              rows={3}
-              value={settingsDesc}
-              onChange={(e) => setSettingsDesc(e.target.value)}
-              style={{ backgroundColor: 'var(--surface)' }}
-            />
-            <button
-              onClick={saveSettings}
-              disabled={settingsSaving || !settingsName.trim()}
-              className="btn-primary w-full rounded-xl py-2.5 text-sm font-semibold"
-            >
-              {settingsSaving ? 'Saving…' : 'Save Changes'}
-            </button>
           </div>
         </div>
       )}

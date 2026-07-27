@@ -1,8 +1,12 @@
 const router = require('express').Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
+const { Resend } = require('resend');
 const db = require('../db');
 const { getIO } = require('../socket');
+
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 const VALID_ROLES = ['investor', 'startup', 'newbie'];
 const HOME_COMMUNITY = { investor: 'investor', startup: 'startup', newbie: 'newbie' };
@@ -101,6 +105,69 @@ router.put('/photo', require('../middleware/auth'), async (req, res) => {
     getIO().to(`user:${req.user.id}`).emit('profile:photo_updated', { user_id: req.user.id, photo_url });
   } catch (err) {
     console.error('[PHOTO UPLOAD]', err.message);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// POST /api/auth/forgot-password
+router.post('/forgot-password', async (req, res) => {
+  const { email } = req.body;
+  if (!email) return res.status(400).json({ error: 'email required' });
+  try {
+    const { rows: [user] } = await db.query('SELECT id FROM users WHERE email=$1', [email]);
+    // Always respond OK so we don't leak whether email exists
+    if (!user) return res.json({ ok: true });
+
+    const token = crypto.randomBytes(32).toString('hex');
+    const expires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+    await db.query(
+      `INSERT INTO password_reset_tokens (user_id, token, expires_at)
+       VALUES ($1,$2,$3)
+       ON CONFLICT (user_id) DO UPDATE SET token=$2, expires_at=$3, used=FALSE`,
+      [user.id, token, expires]
+    );
+
+    const resetUrl = `${process.env.CLIENT_URL}/reset-password?token=${token}`;
+    await resend.emails.send({
+      from: 'StarTalk <noreply@startalk.app>',
+      to: email,
+      subject: 'Reset your StarTalk password',
+      html: `
+        <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px">
+          <img src="${process.env.CLIENT_URL}/logo.svg" height="32" style="margin-bottom:24px"/>
+          <h2 style="font-size:20px;font-weight:700;margin:0 0 8px">Reset your password</h2>
+          <p style="color:#666;margin:0 0 24px">Click the button below to choose a new password. This link expires in 1 hour.</p>
+          <a href="${resetUrl}" style="display:inline-block;background:#3B6FF5;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px">
+            Reset Password
+          </a>
+          <p style="color:#999;font-size:12px;margin-top:32px">If you didn't request this, you can safely ignore this email.</p>
+        </div>
+      `,
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[FORGOT PASSWORD]', err.message);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// POST /api/auth/reset-password
+router.post('/reset-password', async (req, res) => {
+  const { token, password } = req.body;
+  if (!token || !password) return res.status(400).json({ error: 'token and password required' });
+  if (password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
+  try {
+    const { rows: [row] } = await db.query(
+      `SELECT * FROM password_reset_tokens WHERE token=$1 AND used=FALSE AND expires_at > NOW()`,
+      [token]
+    );
+    if (!row) return res.status(400).json({ error: 'Invalid or expired reset link' });
+
+    const hash = await bcrypt.hash(password, 12);
+    await db.query('UPDATE users SET password=$1 WHERE id=$2', [hash, row.user_id]);
+    await db.query('UPDATE password_reset_tokens SET used=TRUE WHERE token=$1', [token]);
+    res.json({ ok: true });
+  } catch (err) {
     res.status(500).json({ error: 'Server error' });
   }
 });
