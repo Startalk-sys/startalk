@@ -22,6 +22,8 @@ const waitlistRoutes      = require('./src/routes/waitlist');
 const contactRoutes          = require('./src/routes/contact');
 const connectRequestRoutes   = require('./src/routes/connect-requests');
 const pushRoutes          = require('./src/routes/push');
+const searchRoutes        = require('./src/routes/search');
+const usersRoutes         = require('./src/routes/users');
 const initSocket          = require('./src/socket');
 
 const app        = express();
@@ -72,6 +74,8 @@ app.use('/api/waitlist',      waitlistRoutes);
 app.use('/api/contact',          contactRoutes);
 app.use('/api/connect-requests', connectRequestRoutes);
 app.use('/api/push',          pushRoutes);
+app.use('/api/search',        searchRoutes);
+app.use('/api/users',         usersRoutes);
 
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 

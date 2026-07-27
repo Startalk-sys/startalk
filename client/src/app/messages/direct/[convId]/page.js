@@ -6,7 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useSocket } from '@/context/SocketContext';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
-import { Send, ArrowLeft, Video, X, Image as ImageIcon, Phone, CornerUpLeft, Mic, Square, Play, Pause } from 'lucide-react';
+import { Send, ArrowLeft, Video, X, Image as ImageIcon, Phone, CornerUpLeft, Mic, Square, Play, Pause, Trash2 } from 'lucide-react';
 import UserProfilePeek from '@/components/UserProfilePeek';
 import MediaLightbox from '@/components/MediaLightbox';
 import { compressImage } from '@/lib/compressImage';
@@ -141,11 +141,14 @@ export default function DirectChatPage() {
       setIncomingCall(data);
     };
 
+    const delHandler = ({ message_id }) => setMessages(prev => prev.filter(m => m.id !== message_id));
     socket.on('direct:message', msgHandler);
     socket.on('instant_call:incoming', callHandler);
+    socket.on('direct:message_deleted', delHandler);
     return () => {
       socket.off('direct:message', msgHandler);
       socket.off('instant_call:incoming', callHandler);
+      socket.off('direct:message_deleted', delHandler);
     };
   }, [socket, convId]);
 
@@ -275,6 +278,14 @@ export default function DirectChatPage() {
   const startReply = (m) => {
     setReplyTo({ id: m.id, content: m.content, sender_name: m.sender_id === user.id ? 'You' : m.sender_name });
     inputRef.current?.focus();
+  };
+
+  const deleteMsg = async (m) => {
+    if (!confirm('Delete this message?')) return;
+    try {
+      await api.delete(`/direct/${convId}/messages/${m.id}`);
+      setMessages(prev => prev.filter(x => x.id !== m.id));
+    } catch { toast.error('Failed to delete'); }
   };
 
   const onTouchStart = (e, m) => {
@@ -465,6 +476,16 @@ export default function DirectChatPage() {
                 >
                   <CornerUpLeft className="w-3.5 h-3.5" />
                 </button>
+                {isMe && (
+                  <button
+                    onClick={() => deleteMsg(m)}
+                    className="flex md:opacity-0 md:group-hover:opacity-100 transition-opacity p-1.5 rounded-full flex-shrink-0 opacity-0 active:opacity-100 order-last"
+                    style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', color: '#ef4444' }}
+                    title="Delete"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
 
                 <div className={`max-w-[70%] flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                   {m.reply_to_content && (

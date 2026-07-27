@@ -498,7 +498,7 @@ function PostCard({ post, slug, onLike, onDelete, onAvatarClick, postRef }) {
 }
 
 // ── Chat Bubble ───────────────────────────────────────────────────
-function ChatBubble({ msg, isMe, onMediaClick, onAvatarClick, onReply }) {
+function ChatBubble({ msg, isMe, onMediaClick, onAvatarClick, onReply, onDelete }) {
   const touchStartX = useRef(null);
   const rowRef = useRef(null);
 
@@ -548,6 +548,16 @@ function ChatBubble({ msg, isMe, onMediaClick, onAvatarClick, onReply }) {
       >
         <CornerUpLeft className="w-3.5 h-3.5" />
       </button>
+      {isMe && onDelete && (
+        <button
+          onClick={() => onDelete(msg)}
+          className="hidden md:flex opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded-full flex-shrink-0 order-last"
+          style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', color: '#ef4444' }}
+          title="Delete"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
+      )}
 
       <div className={`max-w-[70%] ${isMe?'items-end':'items-start'} flex flex-col gap-0.5`}>
         {!isMe&&(
@@ -972,14 +982,27 @@ function GroupChatPanel({ group, myUserId, socket, onStartCall, onClose }) {
     const handler = ({ group_id, message }) => {
       if (group_id === group.id) setMessages(m => [...m, message]);
     };
+    const delHandler = ({ message_id }) => setMessages(m => m.filter(x => x.id !== message_id));
     socket.on('community:message', handler);
-    return () => socket.off('community:message', handler);
+    socket.on('community:message_deleted', delHandler);
+    return () => {
+      socket.off('community:message', handler);
+      socket.off('community:message_deleted', delHandler);
+    };
   }, [socket, group.id]);
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior:'smooth' }); }, [messages]);
 
   const [groupReply, setGroupReply] = useState(null);
   const [showGroupSettings, setShowGroupSettings] = useState(false);
+
+  const deleteGroupMsg = async (msg) => {
+    if (!confirm('Delete this message?')) return;
+    try {
+      await api.delete(`/community/groups/${group.id}/chat/${msg.id}`);
+      setMessages(m => m.filter(x => x.id !== msg.id));
+    } catch { toast.error('Failed to delete'); }
+  };
 
   const isCreator = group.created_by === myUserId;
   const isGroupAdmin = (group.members||[]).find(m=>m.user_id===myUserId)?.role === 'admin';
@@ -1104,7 +1127,8 @@ function GroupChatPanel({ group, myUserId, socket, onStartCall, onClose }) {
             <ChatBubble key={m.id} msg={m} isMe={m.sender_id===myUserId}
               onMediaClick={url=>setLightboxIdx(allMedia.indexOf(url))}
               onAvatarClick={setPeekUser}
-              onReply={msg => setGroupReply({ id: msg.id, content: msg.content, sender_name: msg.sender_id === myUserId ? 'You' : msg.sender_name })} />
+              onReply={msg => setGroupReply({ id: msg.id, content: msg.content, sender_name: msg.sender_id === myUserId ? 'You' : msg.sender_name })}
+              onDelete={deleteGroupMsg} />
           );
         })}
         <div ref={bottomRef}/>
@@ -1181,6 +1205,7 @@ function CommunityPageInner() {
     socket.emit('community:join_room', { community: slug });
 
     const onMessage  = ({ community, message }) => { if (community === slug) setChatMsgs(m => [...m, message]); };
+    const onMsgDeleted = ({ message_id }) => setChatMsgs(m => m.filter(x => x.id !== message_id));
     const onIncoming = (call) => setIncomingCall(call);
     const onAccepted = ({ call_id, room_url, token }) => { setActiveCall({ call_id, room_url, token }); toast.dismiss(); };
     const onDeclined = () => { toast('Call was declined.'); setActiveCall(null); };
@@ -1216,6 +1241,7 @@ function CommunityPageInner() {
     };
 
     socket.on('community:message',          onMessage);
+    socket.on('community:message_deleted',  onMsgDeleted);
     socket.on('call:incoming',              onIncoming);
     socket.on('call:accepted',              onAccepted);
     socket.on('call:declined',              onDeclined);
@@ -1226,6 +1252,7 @@ function CommunityPageInner() {
     return () => {
       socket.emit('community:leave_room', { community: slug });
       socket.off('community:message',          onMessage);
+      socket.off('community:message_deleted',  onMsgDeleted);
       socket.off('call:incoming',              onIncoming);
       socket.off('call:accepted',              onAccepted);
       socket.off('call:declined',              onDeclined);
@@ -1252,6 +1279,14 @@ function CommunityPageInner() {
 
   const handleChatSend = async (content, media_url, reply_to_id) => {
     await api.post(`/community/${slug}/chat`, { content, media_url, reply_to_id });
+  };
+
+  const deleteChatMsg = async (msg) => {
+    if (!confirm('Delete this message?')) return;
+    try {
+      await api.delete(`/community/${slug}/chat/${msg.id}`);
+      setChatMsgs(m => m.filter(x => x.id !== msg.id));
+    } catch { toast.error('Failed to delete'); }
   };
 
   const handleLike = async (postId) => {
@@ -1477,7 +1512,8 @@ function CommunityPageInner() {
                   <ChatBubble key={m.id} msg={m} isMe={m.sender_id===user.id}
                     onMediaClick={url=>setChatLightboxIdx(allMedia.indexOf(url))}
                     onAvatarClick={setPeekUser}
-                    onReply={msg => setChatReply({ id: msg.id, content: msg.content, sender_name: msg.sender_id === user.id ? 'You' : msg.sender_name })} />
+                    onReply={msg => setChatReply({ id: msg.id, content: msg.content, sender_name: msg.sender_id === user.id ? 'You' : msg.sender_name })}
+                    onDelete={deleteChatMsg} />
                 );
               })}
               <div ref={chatBottomRef}/>

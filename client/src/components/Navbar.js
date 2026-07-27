@@ -508,6 +508,9 @@ export default function Navbar() {
           <button onClick={toggle} className="btn-ghost p-2 rounded-full" aria-label="Toggle theme">
             {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
+          <Link href="/search" className="btn-ghost p-2 rounded-full" aria-label="Search">
+            <Search className="w-4 h-4" />
+          </Link>
           <Link href="/notifications" className="relative btn-ghost p-2 rounded-full">
             <Bell className="w-4 h-4" />
             {unreadCount > 0 && (

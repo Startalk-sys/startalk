@@ -10,7 +10,7 @@ import { compressImage } from '@/lib/compressImage';
 import {
   User, Clock, ShieldX, CheckCircle, ArrowLeft, Edit2,
   Star, Video, GitMerge, Globe, Linkedin,
-  TrendingUp, Lightbulb, Camera,
+  TrendingUp, Lightbulb, Camera, Lock, Eye, EyeOff,
 } from 'lucide-react';
 import Reveal from '@/components/Reveal';
 
@@ -95,6 +95,66 @@ function ReviewCard({ review, role }) {
       </div>
       {review.comment && <p className="text-sm italic" style={{ color: 'var(--text-secondary)' }}>"{review.comment}"</p>}
       <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{new Date(review.created_at).toLocaleDateString()}</p>
+    </div>
+  );
+}
+
+// ── CHANGE PASSWORD ───────────────────────────────────────────────
+function ChangePasswordSection() {
+  const [form, setForm] = useState({ current_password: '', new_password: '', confirm: '' });
+  const [show, setShow] = useState({});
+  const [saving, setSaving] = useState(false);
+  const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
+  const toggle = (k) => setShow(s => ({ ...s, [k]: !s[k] }));
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (form.new_password !== form.confirm) { toast.error('Passwords do not match'); return; }
+    if (form.new_password.length < 8) { toast.error('Password must be at least 8 characters'); return; }
+    setSaving(true);
+    try {
+      await api.post('/auth/change-password', { current_password: form.current_password, new_password: form.new_password });
+      toast.success('Password changed!');
+      setForm({ current_password: '', new_password: '', confirm: '' });
+    } catch (err) { toast.error(err.response?.data?.error || 'Failed to change password'); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <div className="card space-y-4">
+      <div className="flex items-center gap-2 mb-1">
+        <Lock className="w-4 h-4" style={{ color: 'var(--primary)' }} />
+        <h3 className="text-sm font-bold" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>Change Password</h3>
+      </div>
+      <form onSubmit={handleSubmit} className="space-y-3">
+        {[
+          { key: 'current_password', label: 'Current Password' },
+          { key: 'new_password',     label: 'New Password' },
+          { key: 'confirm',          label: 'Confirm New Password' },
+        ].map(({ key, label }) => (
+          <div key={key} className="relative">
+            <label className="block text-xs font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>{label}</label>
+            <div className="relative">
+              <input
+                type={show[key] ? 'text' : 'password'}
+                className="input pr-10"
+                value={form[key]}
+                onChange={set(key)}
+                required
+                minLength={key !== 'current_password' ? 8 : undefined}
+              />
+              <button type="button" onClick={() => toggle(key)}
+                className="absolute right-3 top-1/2 -translate-y-1/2"
+                style={{ color: 'var(--text-muted)', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}>
+                {show[key] ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+        ))}
+        <button type="submit" disabled={saving} className="btn-primary w-full py-2.5 rounded-lg text-sm">
+          {saving ? 'Saving…' : 'Update Password'}
+        </button>
+      </form>
     </div>
   );
 }
@@ -562,6 +622,7 @@ export default function ProfilePage() {
             {user.role === 'startup'  && <StartupView  profile={profile} stats={stats} reviews={reviews} />}
             {user.role === 'investor' && <InvestorView profile={profile} stats={stats} reviews={reviews} />}
             {user.role === 'newbie'   && <NewbieView   profile={profile} />}
+            <div className="mt-6"><ChangePasswordSection /></div>
           </>
         ) : (
           <div className="text-center py-12">

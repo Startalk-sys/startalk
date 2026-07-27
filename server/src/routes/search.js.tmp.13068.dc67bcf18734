@@ -1,0 +1,60 @@
+const router = require('express').Router();
+const db = require('../db');
+const auth = require('../middleware/auth');
+
+// GET /api/search?q=&type=all|users|posts
+router.get('/', auth, async (req, res) => {
+  const q = (req.query.q || '').trim();
+  const type = req.query.type || 'all';
+  if (!q) return res.json({ users: [], posts: [] });
+
+  try {
+    let users = [], posts = [];
+
+    if (type === 'all' || type === 'users') {
+      const { rows } = await db.query(
+        `SELECT u.id, u.role,
+           COALESCE(ip.name, sp.name, np.name, u.email) AS name,
+           COALESCE(ip.photo_url, sp.photo_url, np.photo_url) AS photo_url,
+           COALESCE(ip.headline, sp.tagline, np.bio) AS headline
+         FROM users u
+         LEFT JOIN investor_profiles ip ON ip.user_id=u.id
+         LEFT JOIN startup_profiles  sp ON sp.user_id=u.id
+         LEFT JOIN newbie_profiles   np ON np.user_id=u.id
+         WHERE u.id != $1
+           AND LOWER(COALESCE(ip.name, sp.name, np.name, u.email)) LIKE LOWER($2)
+         ORDER BY COALESCE(ip.name, sp.name, np.name) NULLS LAST
+         LIMIT 20`,
+        [req.user.id, `%${q}%`]
+      );
+      users = rows;
+    }
+
+    if (type === 'all' || type === 'posts') {
+      const { rows } = await db.query(
+        `SELECT cp.id, cp.body, cp.community, cp.created_at, cp.like_count,
+           COALESCE(ip.name, sp.name, np.name, u.email) AS author_name,
+           COALESCE(ip.photo_url, sp.photo_url, np.photo_url) AS author_photo,
+           u.role AS author_role
+         FROM community_posts cp
+         JOIN users u ON u.id=cp.author_id
+         LEFT JOIN investor_profiles ip ON ip.user_id=u.id
+         LEFT JOIN startup_profiles  sp ON sp.user_id=u.id
+         LEFT JOIN newbie_profiles   np ON np.user_id=u.id
+         WHERE cp.source_community IS NULL
+           AND LOWER(cp.body) LIKE LOWER($1)
+         ORDER BY cp.created_at DESC
+         LIMIT 20`,
+        [`%${q}%`]
+      );
+      posts = rows;
+    }
+
+    res.json({ users, posts });
+  } catch (err) {
+    console.error('[SEARCH]', err.message);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+module.exports = router;

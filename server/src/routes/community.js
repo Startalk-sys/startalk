@@ -337,6 +337,21 @@ router.post('/:slug/chat', auth, requireMember, async (req, res) => {
   }
 });
 
+// DELETE /api/community/:slug/chat/:msgId
+router.delete('/:slug/chat/:msgId', auth, requireMember, async (req, res) => {
+  try {
+    const { rowCount } = await db.query(
+      `DELETE FROM community_chat_messages WHERE id=$1 AND sender_id=$2 AND community=$3`,
+      [req.params.msgId, req.user.id, req.params.slug]
+    );
+    if (!rowCount) return res.status(403).json({ error: 'Not found or not yours' });
+    getIO().to(`community:${req.params.slug}`).emit('community:message_deleted', { message_id: parseInt(req.params.msgId) });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // ── Posts ─────────────────────────────────────────────────────────
 
 // GET /api/community/:slug/posts
@@ -968,6 +983,50 @@ router.post('/groups/:id/chat', auth, async (req, res) => {
   }
 });
 
+// DELETE /api/community/groups/:id/chat/:msgId
+router.delete('/groups/:id/chat/:msgId', auth, async (req, res) => {
+  try {
+    const { rows: [me] } = await db.query(
+      `SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2`,
+      [req.params.id, req.user.id]
+    );
+    if (!me) return res.status(403).json({ error: 'Not a member' });
+    const { rowCount } = await db.query(
+      `DELETE FROM community_chat_messages WHERE id=$1 AND sender_id=$2 AND group_id=$3`,
+      [req.params.msgId, req.user.id, req.params.id]
+    );
+    if (!rowCount) return res.status(403).json({ error: 'Not found or not yours' });
+    getIO().to(`group:${req.params.id}`).emit('community:message_deleted', { message_id: parseInt(req.params.msgId) });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// GET /api/community/groups/invites/pending — my pending group invites
+router.get('/groups/invites/pending', auth, async (req, res) => {
+  try {
+    const { rows } = await db.query(
+      `SELECT gi.id AS invite_id, gi.group_id, gi.created_at,
+         pg.name AS group_name, pg.photo_url AS group_photo,
+         COALESCE(ip.name,sp.name,np.name,u.email) AS inviter_name,
+         COALESCE(ip.photo_url,sp.photo_url,np.photo_url) AS inviter_photo
+       FROM group_invites gi
+       JOIN private_groups pg ON pg.id=gi.group_id
+       JOIN users u ON u.id=gi.inviter_id
+       LEFT JOIN investor_profiles ip ON ip.user_id=u.id
+       LEFT JOIN startup_profiles  sp ON sp.user_id=u.id
+       LEFT JOIN newbie_profiles   np ON np.user_id=u.id
+       WHERE gi.invitee_id=$1 AND gi.status='pending'
+       ORDER BY gi.created_at DESC`,
+      [req.user.id]
+    );
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // ── Calls ─────────────────────────────────────────────────────────
 
 // POST /api/community/calls/initiate  { callee_id }
@@ -1114,6 +1173,53 @@ router.post('/groups/:id/call/start', auth, async (req, res) => {
     console.error('[GROUP CALL]', err.message);
     res.status(500).json({ error: 'Server error' });
   }
+});
+
+// DELETE /api/community/:slug/chat/:msgId — delete own community chat message
+router.delete('/:slug/chat/:msgId', auth, async (req, res) => {
+  try {
+    const { rowCount } = await db.query(
+      `DELETE FROM community_chat_messages WHERE id=$1 AND sender_id=$2 AND community=$3`,
+      [req.params.msgId, req.user.id, req.params.slug]
+    );
+    if (!rowCount) return res.status(403).json({ error: 'Not found or not yours' });
+    getIO().to(`community:${req.params.slug}`).emit('community:message_deleted', { message_id: parseInt(req.params.msgId), community: req.params.slug });
+    res.json({ ok: true });
+  } catch { res.status(500).json({ error: 'Server error' }); }
+});
+
+// DELETE /api/community/groups/:id/chat/:msgId — delete own group chat message
+router.delete('/groups/:id/chat/:msgId', auth, async (req, res) => {
+  try {
+    const { rowCount } = await db.query(
+      `DELETE FROM community_chat_messages WHERE id=$1 AND sender_id=$2 AND group_id=$3`,
+      [req.params.msgId, req.user.id, req.params.id]
+    );
+    if (!rowCount) return res.status(403).json({ error: 'Not found or not yours' });
+    getIO().to(`group:${req.params.id}`).emit('group:message_deleted', { message_id: parseInt(req.params.msgId), group_id: parseInt(req.params.id) });
+    res.json({ ok: true });
+  } catch { res.status(500).json({ error: 'Server error' }); }
+});
+
+// GET /api/community/groups/invites/pending — pending group invites for me
+router.get('/groups/invites/pending', auth, async (req, res) => {
+  try {
+    const { rows } = await db.query(
+      `SELECT gi.id AS invite_id, gi.group_id, gi.created_at,
+         pg.name AS group_name, pg.photo_url AS group_photo,
+         COALESCE(ip.name,sp.name,np.name,u.email) AS inviter_name
+       FROM group_invites gi
+       JOIN private_groups pg ON pg.id=gi.group_id
+       JOIN users u ON u.id=gi.inviter_id
+       LEFT JOIN investor_profiles ip ON ip.user_id=u.id
+       LEFT JOIN startup_profiles  sp ON sp.user_id=u.id
+       LEFT JOIN newbie_profiles   np ON np.user_id=u.id
+       WHERE gi.invitee_id=$1 AND gi.status='pending'
+       ORDER BY gi.created_at DESC`,
+      [req.user.id]
+    );
+    res.json(rows);
+  } catch { res.status(500).json({ error: 'Server error' }); }
 });
 
 module.exports = router;

@@ -1,12 +1,14 @@
 'use client';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationsContext';
+import api from '@/lib/api';
+import toast from 'react-hot-toast';
 import {
   Bell, Heart, MessageCircle, Video, UserCheck, Users,
-  CheckCheck, CheckCircle, ArrowLeft, Sparkles,
+  CheckCheck, CheckCircle, ArrowLeft, Sparkles, UserPlus, X, Check,
 } from 'lucide-react';
 import Reveal from '@/components/Reveal';
 
@@ -31,6 +33,67 @@ function notifIcon(type) {
     case 'community_group':   return { Icon: Users,       bg: '#f0fdf4', color: '#059669' };
     default:                  return { Icon: Bell,        bg: 'var(--primary-100)', color: 'var(--primary)' };
   }
+}
+
+function GroupInvites() {
+  const [invites, setInvites] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api.get('/community/groups/invites/pending')
+      .then(r => setInvites(r.data || []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const respond = async (inviteId, action) => {
+    try {
+      await api.post(`/community/groups/invites/${inviteId}/${action}`);
+      setInvites(prev => prev.filter(i => i.id !== inviteId));
+      toast.success(action === 'accept' ? 'Joined group!' : 'Invite declined');
+    } catch (err) { toast.error(err.response?.data?.error || 'Failed'); }
+  };
+
+  if (loading) return null;
+  if (invites.length === 0) return null;
+
+  return (
+    <div className="mb-6">
+      <h2 className="text-sm font-bold mb-3 flex items-center gap-2" style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'var(--text-primary)' }}>
+        <UserPlus className="w-4 h-4" style={{ color: 'var(--primary)' }} /> Group Invites
+      </h2>
+      <div className="space-y-2">
+        {invites.map(inv => (
+          <div key={inv.id} className="rounded-2xl p-4 flex items-center gap-3"
+            style={{ backgroundColor: 'var(--primary-50)', border: '1px solid var(--primary-100)' }}>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+              style={{ backgroundColor: 'var(--primary-100)' }}>
+              {inv.group_photo
+                ? <img src={inv.group_photo} alt="" className="w-full h-full object-cover rounded-xl"/>
+                : <Users className="w-5 h-5" style={{ color: 'var(--primary)' }} />}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)', fontFamily: "'Space Grotesk', sans-serif" }}>{inv.group_name}</p>
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Invited by {inv.inviter_name}</p>
+            </div>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <button onClick={() => respond(inv.id, 'accept')}
+                className="w-8 h-8 rounded-full flex items-center justify-center"
+                style={{ backgroundColor: 'var(--primary)', color: '#fff' }} title="Accept">
+                <Check className="w-4 h-4" />
+              </button>
+              <button onClick={() => respond(inv.id, 'decline')}
+                className="w-8 h-8 rounded-full flex items-center justify-center"
+                style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-muted)' }} title="Decline">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="divider my-4" />
+    </div>
+  );
 }
 
 export default function NotificationsPage() {
@@ -85,6 +148,8 @@ export default function NotificationsPage() {
             </button>
           )}
         </div>
+
+        <GroupInvites />
 
         {/* List */}
         {notifications.length === 0 ? (

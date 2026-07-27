@@ -195,4 +195,19 @@ router.post('/:id/messages', auth, async (req, res) => {
   }
 });
 
+// DELETE /api/direct/:id/messages/:msgId
+router.delete('/:id/messages/:msgId', auth, async (req, res) => {
+  try {
+    const { rowCount } = await db.query(
+      `DELETE FROM direct_messages WHERE id=$1 AND sender_id=$2 AND conversation_id=$3`,
+      [req.params.msgId, req.user.id, req.params.id]
+    );
+    if (!rowCount) return res.status(403).json({ error: 'Not found or not yours' });
+    getIO().to(`direct:${req.params.id}`).emit('direct:message_deleted', { message_id: parseInt(req.params.msgId) });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 module.exports = router;

@@ -6,7 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { getSocket } from '@/lib/socket';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
-import { Send, ArrowLeft, Mic, Square, Play, Pause, X, CornerUpLeft, Image as ImageIcon } from 'lucide-react';
+import { Send, ArrowLeft, Mic, Square, Play, Pause, X, CornerUpLeft, Image as ImageIcon, Trash2 } from 'lucide-react';
 import { compressImage } from '@/lib/compressImage';
 
 const WAVE = [5,10,7,15,9,18,13,7,19,11,5,13,17,9,15,7,11,19,5,13,9,17,7,15];
@@ -99,10 +99,12 @@ export default function ChatPage() {
     socket.connect();
     socket.emit('join_match', matchId);
     socket.on('new_message', (msg) => setMessages((prev) => [...prev, msg]));
+    socket.on('message_deleted', ({ message_id }) => setMessages(prev => prev.filter(m => m.id !== message_id)));
 
     return () => {
       socket.emit('leave_match', matchId);
       socket.off('new_message');
+      socket.off('message_deleted');
     };
   }, [user, token, matchId]);
 
@@ -147,6 +149,14 @@ export default function ChatPage() {
   const startReply = (m) => {
     setReplyTo({ id: m.id, content: m.content, sender_name: m.sender_id === user.id ? 'You' : 'Them' });
     inputRef.current?.focus();
+  };
+
+  const deleteMsg = async (m) => {
+    if (!confirm('Delete this message?')) return;
+    try {
+      await api.delete(`/messages/${matchId}/${m.id}`);
+      setMessages(prev => prev.filter(x => x.id !== m.id));
+    } catch { toast.error('Failed to delete'); }
   };
 
   const startRecording = async () => {
@@ -271,6 +281,16 @@ export default function ChatPage() {
               >
                 <CornerUpLeft className="w-3.5 h-3.5" />
               </button>
+              {mine && (
+                <button
+                  onClick={() => deleteMsg(m)}
+                  className="flex md:opacity-0 md:group-hover:opacity-100 transition-opacity p-1.5 rounded-full flex-shrink-0 opacity-0 active:opacity-100 order-last"
+                  style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', color: '#ef4444' }}
+                  title="Delete"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
 
               <div className={`max-w-[70%] flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
                 {m.reply_to_content && (
